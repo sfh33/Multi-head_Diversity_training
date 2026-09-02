@@ -90,8 +90,8 @@ class Runner:
         self.use_render = self.all_args.use_render
         self.use_single_network = self.all_args.use_single_network
         self.recurrent_N = self.all_args.recurrent_N
-        self.num_env_updates = self.all_args.num_env_updates #Shufan: add a self.num_env_updates, specific for hsp_dynamic
-        self.use_hsp_dynamic = self.all_args.use_hsp_dynamic #Shufan: add a self.use_hsp_dynamic, specific for hsp_dynamic
+        self.num_env_updates = self.all_args.num_env_updates
+        self.use_hsp_dynamic = self.all_args.use_hsp_dynamic
 
         # interval
         self.save_interval = self.all_args.save_interval
@@ -191,7 +191,6 @@ class Runner:
                         if self.use_centralized_V
                         else self.envs.observation_space[agent_id]
                     )
-                    # Shufan: Configure different policy types for different agents--
                     # Agent 0: MAPPO (no RNN), Agent 1: R_MAPPO (with RNN)
                     if self.use_hsp_dynamic and agent_id == 0:
                         # Agent 0: Create args copy and disable RNN for MAPPO
@@ -210,7 +209,7 @@ class Runner:
                         agent_args = self.all_args
                         if agent_id == 1:
                             agent1_args_for_config = agent_args  # Store for config saving
-                    #-- Shufan: configure diversity loss for hsp_dynamic
+         
                     # policy network
                     if self.algorithm_name in ["e3t"] and agent_id > 0:  # agent0 is the ego agent
                         po = Policy(
@@ -223,7 +222,7 @@ class Runner:
                         )
                     else:
                         po = Policy(
-                            agent_args, # Shufan: agent_args = self.all_args for other methods, agent_args = self.all_args replace with rnn config for hsp_dynamic
+                            agent_args,
                             self.envs.observation_space[agent_id],
                             share_observation_space,
                             self.envs.action_space[agent_id],
@@ -253,7 +252,7 @@ class Runner:
             self.buffer = []
             self.trainer_trainable = []
             for agent_id in range(self.num_agents):
-                # Shufan: Use agent-specific args for trainer--
+         
                 if self.use_hsp_dynamic and agent_id == 0:
                     # Agent 0: Use args without RNN
                     agent_args = copy.deepcopy(self.all_args)
@@ -265,12 +264,12 @@ class Runner:
                     agent_args = self.all_args
                 else:
                     agent_args = self.all_args
-                #--Shufan: use agent-specific args for trainer--
+     
                 # algorithm
                 if self.algorithm_name in ["e3t"]:
                     if agent_id > 0:
                         tr = TrainAlgo(
-                            agent_args, # Shufan: agent_args = self.all_args for other methods, agent_args = self.all_args replace with rnn config for hsp_dynamic
+                            agent_args, 
                             self.policy[agent_id],
                             self.policy[0],
                             device=self.device,
@@ -278,14 +277,14 @@ class Runner:
                         self.trainer_trainable.append(False)
                     else:
                         tr = TrainAlgo(
-                            agent_args, # Shufan: agent_args = self.all_args for other methods, agent_args = self.all_args replace with rnn config for hsp_dynamic
+                            agent_args, 
                             self.policy[agent_id],
                             None,
                             device=self.device,
                         )
                         self.trainer_trainable.append(True)
                 else:
-                    tr = TrainAlgo(agent_args, self.policy[agent_id], device=self.device) # Shufan: agent_args = self.all_args for other methods, agent_args = self.all_args replace with rnn config for hsp_dynamic
+                    tr = TrainAlgo(agent_args, self.policy[agent_id], device=self.device) 
                     self.trainer_trainable.append(True)
                 # buffer
                 share_observation_space = (
@@ -293,7 +292,7 @@ class Runner:
                     if self.use_centralized_V
                     else self.envs.observation_space[agent_id]
                 )
-                # Shufan: Use agent-specific args for buffer (important for RNN settings)--
+            
                 if self.use_hsp_dynamic and agent_id == 0:
                     # Agent 0: Use args without RNN
                     buffer_args = copy.deepcopy(self.all_args)
@@ -305,10 +304,10 @@ class Runner:
                     buffer_args = self.all_args
                 else:
                     buffer_args = self.all_args
-                #--Shufan: use agent-specific args for buffer--
+            
                 # print("Base runner", agent_id, share_observation_space)
                 bu = SeparatedReplayBuffer(
-                    buffer_args, # Shufan: buffer_args = self.all_args for other methods, buffer_args = self.all_args replace with rnn config for hsp_dynamic
+                    buffer_args,
                     self.envs.observation_space[agent_id],
                     share_observation_space,
                     self.envs.action_space[agent_id],
