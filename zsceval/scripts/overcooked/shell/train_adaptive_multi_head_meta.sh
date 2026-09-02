@@ -1,12 +1,5 @@
 #!/bin/bash
-# S2 自适应策略训练：用 multi-head meta-policy 作为固定伙伴。
-# 每局先采样 head 再采样对应 w；adaptive agent：Actor 仅 grid，Critic 为 grid+w+head_id，奖励与 Head3 一致。
-# Usage: bash train_adaptive_multi_head_meta.sh <layout> [meta_actor.pt] [meta_config.pkl] [adaptive_actor_ckpt.pt] [adaptive_critic_ckpt.pt]
-# Example: bash train_adaptive_multi_head_meta.sh random3
-#
-# Ablation (ZSC): use only head 3 as partner (adaptive vs copy of itself) vs all heads (0,1,2,3).
-#   Baseline (head3 only): ADAPTIVE_PARTNER_HEAD3_ONLY=1 bash train_adaptive_multi_head_meta.sh random3
-#   Full (all heads): default, or do not set ADAPTIVE_PARTNER_HEAD3_ONLY.
+# S2 collaborative agent training
 
 set -e
 env="Overcooked"
