@@ -40,19 +40,9 @@ class OvercookedMetaRunner:
         
         # Initialize runner and policy only once (before the first meta-iteration)
         runner = Runner(new_config)
-        # w0_max = self.string2array(new_config["all_args"].w0_max)
-        # n_elements_in_w0 = len(w0_max)# 18 for old envs
-        # eval_w0 = np.zeros(n_elements_in_w0)
-        # eval_lam0 = 0.0
-        # new_config["eval_envs"].apply_hsp_dynamic_params(sampled=(eval_w0, eval_lam0)) # Bug: the eval_env has w0 = np.zeros(18) and lambda = 0, which is different from the train_envs
-        #                                                                             # This will lead to the human behaviours in eval stage different from in training stage
-        #                                                                             # The eval performance will have no useful information
-        #                                                                             #TODO:  return the w0 and lambda used in training stage and construct the eval_env with them. In every meta-iteration, we should use the w0 and lambda used in training stage to construct the eval_env.
+      
         for meta_iter in range(num_inter):
 
-            # Step 0: Random sample wo and lambda
-
-            
             # Step 1: Sample new params to construct new reward function for environments
             # Training: sample 3 groups (default num_initial_state)
             new_config["envs"].reset_hsp_dynamic_params(num_groups=20)
