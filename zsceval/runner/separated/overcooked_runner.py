@@ -81,7 +81,7 @@ class OvercookedRunner(Runner):
         self._resume_episode = int(payload.get("episode", 0))
         self._resume_total_num_steps = int(payload.get("total_num_steps", 0))
 
-    #Shufan: meta-learning runner--
+ 
     def run_one_meta_iter(self, meta_iter):
         """
         Run one meta-iteration: collect trajectories with current reward function and update policy.
@@ -126,7 +126,7 @@ class OvercookedRunner(Runner):
                     infos,
                     available_actions,
                 ) = self.envs.step(actions)
-                # Shufan: Keep obs as list of tuples for mixed format, stack only for original format
+             
                 if not self.use_hsp_dynamic:
                     obs = np.stack(obs)
                     if not self.use_centralized_V:
@@ -177,11 +177,7 @@ class OvercookedRunner(Runner):
             # Log information
             if episode % self.log_interval == 0 or episode == episodes - 1:
                 end = time.time()
-                # logger.info(
-                #     f"Meta-iter {meta_iter + 1}, Episode {episode + 1}/{episodes}, "
-                #     f"Total steps: {self._total_meta_steps}/{self.num_env_steps}, "
-                #     f"FPS: {int(self._total_meta_steps / (end - start))}"
-                # )
+ 
                 eta_t = eta(start, end, self.num_env_steps, self._total_meta_steps)
                 logger.info(
                     "Layout {} Algo {} Exp {} Seed {} Meta_iter {}/{}, updates {}/{} episodes, total num timesteps {}/{}, FPS {}, ETA {}.".format(
@@ -239,15 +235,14 @@ class OvercookedRunner(Runner):
             if episode % self.eval_interval == 0 and self.use_eval or episode == episodes - 1:
                 self.eval(self._total_meta_steps)
 
-    #Shufan: original runner--
     def run(self):
         self.warmup()
 
         start = time.time()
-        episodes = int(self.num_env_steps) // self.episode_length // self.n_rollout_threads #Shufan: add a // self.num_env_updates, specific for hsp_dynamic
+        episodes = int(self.num_env_steps) // self.episode_length // self.n_rollout_threads 
         total_num_steps = 0
 
-        for episode in range(episodes):# Shufan: rollout trajectories based on episode, episode is the total episode across the training
+        for episode in range(episodes):
             time.time()
             if self._bc_br_side_rotation_enabled():
                 self._bc_br_rotate_side(episode)
@@ -274,7 +269,7 @@ class OvercookedRunner(Runner):
                     infos,
                     available_actions,
                 ) = self.envs.step(actions)
-                # Shufan: Keep obs as list of tuples for mixed format, stack only for original format
+ 
                 if getattr(self, "bc_agent_id", None) is not None and isinstance(obs, (list, tuple)) and len(obs) > 0 and isinstance(obs[0], tuple):
                     obs_per_agent = self._process_bc_ppo_mixed_obs(obs)
                     if not self.use_centralized_V:
@@ -313,18 +308,10 @@ class OvercookedRunner(Runner):
 
                 # insert data into buffer
                 self.insert(data)
-            # e_time = time.time()
-            # logger.trace(f"Rollout time: {e_time - s_time:.3f}s")
-
-            # compute return and update network
-            # s_time = time.time()
+    
             self.compute()
             train_infos = self.train(total_num_steps)
-            # e_time = time.time()
-            # logger.trace(f"Update models time: {e_time - s_time:.3f}s")
-
-            # post process
-            # s_time = time.time()
+ 
             total_num_steps = (episode + 1) * self.episode_length * self.n_rollout_threads
 
             # # save model
@@ -415,7 +402,7 @@ class OvercookedRunner(Runner):
             return d
         return {k: v for k, v in d.items() if not str(k).startswith("_")}
 
-    #Shufan: extract the Dict obs and Box obs for each agent--
+  
     def _process_mixed_obs(self, obs):
         """
         Process observations where each env returns a tuple (Dict, Dict), (Dict, ndarray), or (ndarray, Dict).
@@ -468,7 +455,7 @@ class OvercookedRunner(Runner):
             obs_per_agent = [agent0_obs, agent1_obs_array]
         
         return obs_per_agent
-    #--Shufan: extract the Dict obs and Box obs for each agent
+  
 
     def _process_bc_ppo_mixed_obs(self, obs):
         """Split vec-env tuples into per-agent arrays when featurize is (bc, ppo) or (ppo, bc)."""
@@ -699,7 +686,7 @@ class OvercookedRunner(Runner):
         # reset env
         obs, share_obs, available_actions = self.envs.reset()
         
-        # Shufan: deal with the Dict obs for human and Box obs for ai--
+
         # obs is a list of tuples, each tuple contains (Dict, ndarray) or (ndarray, Dict) in random order
         if self.use_hsp_dynamic:
             # Process mixed observation formats
@@ -758,7 +745,7 @@ class OvercookedRunner(Runner):
         if getattr(self, "bc_partner_policy", None) is not None:
             self._bc_br_obs_per_agent = obs_per_agent
 
-        #-- Shufan: deal with the Dict obs for human and Box obs for ai
+
         for agent_id in range(self.num_agents):
             # Handle share_obs indexing based on its type
             # When use_centralized_V=False, share_obs should be the same as obs for each agent
@@ -889,7 +876,7 @@ class OvercookedRunner(Runner):
             else:
                 # Box format: store as array
                 self.buffer[agent_id].obs[0] = obs_per_agent[agent_id].copy()
-        #--Shufan: deal with the Dict obs for human and Box obs for ai
+
             self.buffer[agent_id].available_actions[0] = available_actions[:, agent_id].copy()
 
     @torch.no_grad()
@@ -921,7 +908,6 @@ class OvercookedRunner(Runner):
             else:
                 policy_idx = agent_id
             self.trainer[policy_idx].prep_rollout()
-            #Shufan: Handle Dict observation format
             # Handle Dict observation format
             if self.buffer[policy_idx].obs_is_dict:
                 # Extract Dict observation: {key: array[step, :, ...]}
@@ -950,7 +936,7 @@ class OvercookedRunner(Runner):
             
             value, action, action_log_prob, rnn_state, rnn_state_critic = self.trainer[policy_idx].policy.get_actions(
                 share_obs_agent,
-                obs_dict,#SHufan
+                obs_dict,
                 self.buffer[policy_idx].rnn_states[step],
                 self.buffer[policy_idx].rnn_states_critic[step],
                 self.buffer[policy_idx].masks[step],
@@ -1006,7 +992,6 @@ class OvercookedRunner(Runner):
 
         bad_masks = np.array([[[0.0] if info["bad_transition"] else [1.0]] * self.num_agents for info in infos])
 
-        # Shufan: Process mixed observation formats if use_hsp_dynamic
         # Check if obs is already processed (from train_meta_adaptive) or needs processing
         if isinstance(obs, list) and len(obs) == self.num_agents:
             # Check if obs is already in processed format: [agent0_obs, agent1_obs]
@@ -1277,7 +1262,7 @@ class OvercookedRunner(Runner):
         if self._bc_br_side_rotation_enabled():
             self._bc_br_eval_obs_per_agent = self._bc_br_process_obs(eval_obs)
         
-        # Shufan: Process mixed observation formats for eval
+
         # Check if eval_obs contains Dict elements (for use_hsp_dynamic)
         use_bc_partner = getattr(self, "bc_agent_id", None) is not None and hasattr(self, "bc_partner_policy")
         if self.use_hsp_dynamic or use_bc_partner:
@@ -1315,7 +1300,7 @@ class OvercookedRunner(Runner):
             #     eval_obs = np.stack(eval_obs)
             eval_obs = np.stack(eval_obs)
             eval_obs_per_agent = [eval_obs[:, agent_id] for agent_id in range(self.num_agents)]
-            #--Shufan: deal with the Dict obs for human and Box obs for ai
+
 
         eval_rnn_states = np.zeros(
             (
@@ -1348,7 +1333,7 @@ class OvercookedRunner(Runner):
                 br_env_slot = getattr(self, "br_env_slot", agent_id)
                 policy_idx = int(br_train_idx) if use_bc_partner and agent_id == int(br_env_slot) else agent_id
                 self.trainer[policy_idx].prep_rollout()
-                #Shufan: Handle Dict observation--
+            
                 # Get observation for this agent
                 agent_eval_obs = eval_obs_per_agent[agent_id]
                 
@@ -1370,9 +1355,9 @@ class OvercookedRunner(Runner):
                 else:
                     # Box format: use array directly
                     agent_eval_obs_for_policy = agent_eval_obs
-                #--Shufan: Handle Dict observation
+
                 eval_action, eval_rnn_state = self.trainer[policy_idx].policy.act(
-                    agent_eval_obs_for_policy,# Shufan: handle Dict observation
+                    agent_eval_obs_for_policy,
                     eval_rnn_states[:, agent_id],
                     eval_masks[:, agent_id],
                     eval_available_actions[:, agent_id],
@@ -1395,7 +1380,7 @@ class OvercookedRunner(Runner):
                 eval_available_actions,
             ) = self.eval_envs.step(eval_actions)
             
-            # Shufan: Process mixed observation formats for eval--
+       
             # Check if eval_obs contains Dict elements (for use_hsp_dynamic)
             if self.use_hsp_dynamic or use_bc_partner:
                 # Check if eval_obs is a list of tuples (from step)
@@ -1432,7 +1417,7 @@ class OvercookedRunner(Runner):
                 #     eval_obs = np.stack(eval_obs)
                 eval_obs = np.stack(eval_obs)
                 eval_obs_per_agent = [eval_obs[:, agent_id] for agent_id in range(self.num_agents)]
-            #Shufan: Process mixed observation formats for eval--
+
             eval_episode_rewards.append(eval_rewards)
 
             eval_rnn_states[eval_dones == True] = np.zeros(
