@@ -37,7 +37,7 @@ bash shell/train_adaptive_multi_head_meta.sh {layout}
 
 We conduct a human-AI coordination experiment based on Overcooked environment. The trajectories data can be found on [data](https://huggingface.co/datasets/Sh5fah/MHD_human_exp/tree/main).
 
-The dataset keeps the same format as the human-human interaction data offered by [Overcooked-ai](https://github.com/HumanCompatibleAI/overcooked_ai). Trajectories are stored as a pandas `DataFrame` pickle: **one row is one joint timestep** of a human–AI episode. The file records as follows: 
+The dataset keeps the same format as the human-human interaction data offered by [Overcooked-ai](https://github.com/HumanCompatibleAI/overcooked_ai). It contains 688 human-ai joint trajectories of collaborating in Overcooked game (Forced Coordination: 151, Asymmetric Advantages: 150, Coordination Ring: 138, Counter Circuit: 129 and Bothway Coordination: 120). Trajectories are stored as a pandas `DataFrame` pickle: **one row is one joint timestep** of a human–AI episode. The file records as follows: 
 
 | Column | Description |
 |---|---|
