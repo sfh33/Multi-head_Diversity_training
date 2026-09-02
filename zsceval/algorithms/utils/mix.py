@@ -70,11 +70,11 @@ class MIXBase(nn.Module):
         self.cnn_keys = []
         self.local_cnn_keys = []
         self.embed_keys = []  # Discrete embedding keys (e.g., orientation)
-        self.continuous_embed_keys = []  # ShufanContinuous embedding keys (e.g., lambda, w)
+        self.continuous_embed_keys = []  # Continuous embedding keys (e.g. w)
         self.mlp_keys = []
         self.n_cnn_input = 0
         self.n_embed_input = 0
-        self.n_continuous_embed_input = 0 # Shufan: input dimension for continuous embedding
+        self.n_continuous_embed_input = 0 
         self.n_mlp_input = 0
         
         # FiLM-related attributes
@@ -118,7 +118,7 @@ class MIXBase(nn.Module):
                     self.mlp_keys.append(key)
             else:
                 raise NotImplementedError(f"Unsupported observation space type: {obs_shape[key].__class__.__name__} for key {key}")
-            #--Shufan: add continuous embeddings for lambda and w
+      
         if len(self.cnn_keys) > 0:
             if self.use_resnet:
                 self.cnn = self._build_resnet_model(obs_shape, self.cnn_keys, self.hidden_size)
@@ -209,14 +209,13 @@ class MIXBase(nn.Module):
             embed_x = self.embed(embed_input.long()).view(embed_input.size(0), -1)
             out_x = torch.cat([out_x, embed_x], dim=1)
 
-        #Shufan: add method to use continuous embeddings
         # Note: When using FiLM, we don't concatenate w and lambda embeddings
         # They are used to generate FiLM parameters instead
         if len(self.continuous_embed_keys) > 0 and not self.use_film:
             continuous_embed_input = self._build_continuous_embed_input(x)
             continuous_embed_x = self.continuous_embed(continuous_embed_input)
             out_x = torch.cat([out_x, continuous_embed_x], dim=1)
-        #--Shufan: add method to use continuous embeddings
+     
         
         if len(self.mlp_keys) > 0:
             mlp_input = self._build_mlp_input(x)
@@ -391,7 +390,7 @@ class MIXBase(nn.Module):
 
         continuous_embed_input = torch.cat(continuous_embed_input, dim=1)
         return continuous_embed_input
-        #--#Shufan: build continuous embeddings model
+
 
     def _build_mlp_model(self, obs_shape, hidden_size, use_orthogonal, activation_id):
         active_func = [nn.Tanh(), nn.ReLU(), nn.LeakyReLU(), nn.ELU()][activation_id]
