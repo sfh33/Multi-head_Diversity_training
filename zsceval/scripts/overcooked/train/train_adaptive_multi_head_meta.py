@@ -1,28 +1,7 @@
 #!/usr/bin/env python
 """
-S2 自适应策略训练：用 multi-head meta-policy 作为固定伙伴，训练一个 adaptive agent。
+S2 collaborative agent training.
 
-与 HSP S2 类似：每局先采样一个 head，再采样该 head 对应的 w；adaptive agent 的
-- Actor: RNN，只观测 grid（env 原始观测）
-- Critic: RNN，观测 head_id + w + grid（与 meta 的 human 观测一致）
-- 奖励：与 Head 3（Generalist）一致：sparse + reward_shaping_factor * dense（BASE_REW_SHAPING_PARAMS）
-
-训练流程摘要（中文）：
-1) 环境：Agent0 使用已训好的 4-head meta-policy（固定），观测为 Dict(grid, w, head_id)；
-   Agent1 为待训练的 adaptive，观测为 Box(grid)。每局开始前调用 reset_hsp_dynamic_params，
-   在 use_adaptive_s2_multi_head_meta 下会先采样 head_id，再按该 head 的 spec 采样 w，得到 (w,w,0,h,h)。
-2) 数据收集：Agent0 用 meta_policy.act(obs0) 得到动作；Agent1 用 policy[1].get_actions(share_obs=..., obs=grid)。
-   - 当 head_id==3：Agent0 不采用 meta 的 head3，而是用 head3_partner_actor（adaptive actor 的拷贝）每步前向采样；
-     再以 head3_partner_epsilon 概率将动作替换为合法随机动作（E3T 式：先策略后 ε 扰动，而非整步丢弃网络）。
-     每轮 PPO 更新后对 head3_partner_actor 做软同步：θ←(1-α)θ+α·θ_adaptive（head3_partner_soft_update_alpha，对齐 E3T 的 update_from_source）。
-   - 其他 head：Agent0 仍用 meta 对应 head。
-   - use_centralized_V=False：agent1 的 share_obs = agent0 的 Dict(grid,w,head_id)，Critic 看对方视角。
-   - use_centralized_V=True：agent1 的 share_obs = Dict(concat_grid=agent0+agent1 grid 40ch, w, head_id)，与 HSP S2 一致；Actor 仍为自身 grid。
-3) 奖励：环境中对 Agent1 使用与 Head3 相同的奖励（sparse + reward_shaping_factor * dense），
-   由 use_adaptive_s2_multi_head_meta 与 use_meta_multi_head_selfplay 下的分支保证。
-4) 更新：只对 Agent1 做 PPO 更新（trainer_trainable[0]=False）；Actor 与 Critic 均使用 RNN。
-5) 硬拷贝同步：每 adaptive_head3_sync_interval 个 episode 后，将 adaptive actor 的权重拷贝到 meta head3，
-   使 meta 的 head3 与 adaptive 保持同步（可调参数，默认 100）。
 """
 
 import os
