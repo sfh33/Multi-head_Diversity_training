@@ -238,154 +238,8 @@ class R_MAPPO:
         if backward_step and actor_zero_grad:
             self.policy.actor_optimizer.zero_grad()
 
-        # # Shufan: diversity loss for agent 0--
-        # # Compute diversity loss for agent 0 if use_hsp_dynamic is True
-        # # Use the same method as compute_meta_policy_diversity.py:
-        # # 1. Extract grid states from the batch (same states for all parameter groups)
-        # # 2. Extract unique (w0, lambda0) pairs from the batch
-        # # 3. For each unique (w0, lambda0) pair, compute w_curr based on pot_progress
-        # # 4. Create modified observations with (w_curr, lambda0) for the same grid states
-        # # 5. Compute action probabilities and diversity loss
-        # diversity_loss = torch.tensor(0.0, device=self.device)
-        # action_probs_list_for_cleanup = None  # Track action_probs_list for cleanup after backward
-        # if self._use_hsp_dynamic and turn_on:
-        #     # Check if obs_batch is a Dict (agent 0 with use_hsp_dynamic)
-        #     if isinstance(obs_batch, dict) and 'w' in obs_batch and 'lambda' in obs_batch and 'grid' in obs_batch:
-        #         # Extract grid states (same for all parameter groups)
-        #         grid_batch = obs_batch['grid']  # [batch, ...]
-        #         w_batch = obs_batch['w']  # [batch, w_dim] - this is w_curr from training
-        #         lambda_batch = obs_batch['lambda']  # [batch, 1] - this is lambda0
-                
-        #         # Extract pot_progress from info if available (needed to compute w_curr)
-        #         # Note: pot_progress might not be in the batch, so we'll use w_batch as w_curr
-        #         # In training, w_batch already contains w_curr (dynamically updated)
-                
-        #         # Find unique (w0, lambda0) pairs by looking at initial w values
-        #         # Since w_batch contains w_curr (which changes), we need to extract w0
-        #         # For now, we'll use the unique (w_curr, lambda) pairs from the batch
-        #         # This approximates using different parameter groups
-                
-        #         # Convert to numpy for easier comparison
-        #         w_np = w_batch.detach().cpu().numpy()
-        #         lambda_np = lambda_batch.detach().cpu().numpy()
-                
-        #         # Find unique (w, lambda) combinations
-        #         unique_pairs = []
-        #         pair_to_indices = {}
-                
-        #         for i in range(w_np.shape[0]):
-        #             w_tuple = tuple(w_np[i].flatten().round(decimals=4))  # Round to avoid floating point issues
-        #             lambda_val = float(lambda_np[i].flatten()[0])
-        #             pair_key = (w_tuple, lambda_val)
-                    
-        #             if pair_key not in pair_to_indices:
-        #                 pair_to_indices[pair_key] = []
-        #                 unique_pairs.append((w_np[i], lambda_np[i]))
-        #             pair_to_indices[pair_key].append(i)
-                
-        #         # Only compute diversity if we have at least 2 unique (w, lambda) pairs
-        #         if len(unique_pairs) >= 2:
-        #             # Use the same grid states for all parameter groups
-        #             # Select a subset of states (e.g., first N states) for efficiency
-        #             num_states_to_use = min(64, grid_batch.shape[0])  # Use up to 64 states
-        #             # Use numpy array for indexing (grid_batch, rnn_states_batch, etc. are numpy arrays)
-        #             state_indices_np = np.arange(num_states_to_use)
-                    
-        #             # For each unique (w, lambda) pair, compute action distribution on the same states
-        #             action_probs_list = []
-                    
-        #             for w_np_val, lambda_np_val in unique_pairs:
-        #                 # Convert numpy arrays back to torch tensors
-        #                 w_tensor = torch.from_numpy(w_np_val).float().to(self.device)  # [w_dim]
-        #                 lambda_tensor = torch.from_numpy(lambda_np_val).float().to(self.device)  # [1]
-                        
-        #                 # Create observations with this (w, lambda) for the same grid states
-        #                 # Expand w and lambda to match batch size
-        #                 w_batch_tensor = w_tensor.unsqueeze(0).expand(num_states_to_use, -1)  # [num_states, w_dim]
-        #                 lambda_batch_tensor = lambda_tensor.unsqueeze(0).expand(num_states_to_use, -1)  # [num_states, 1]
-                        
-        #                 # Index numpy arrays with numpy indices
-        #                 grid_selected = grid_batch[state_indices_np]  # [num_states, ...]
-        #                 # Convert to torch tensor if needed
-        #                 if isinstance(grid_selected, np.ndarray):
-        #                     grid_selected = torch.from_numpy(grid_selected).float().to(self.device)
-                        
-        #                 rep_obs = {
-        #                     'grid': grid_selected,  # [num_states, ...] - same states for all pairs
-        #                     'w': w_batch_tensor,  # [num_states, w_dim]
-        #                     'lambda': lambda_batch_tensor  # [num_states, 1]
-        #                 }
-                        
-        #                 # Get rnn_states, masks, and available_actions for selected states
-        #                 rnn_states_selected = None
-        #                 masks_selected = None
-        #                 available_actions_selected = None
-                        
-        #                 if rnn_states_batch is not None:
-        #                     rnn_states_selected = rnn_states_batch[state_indices_np]
-        #                     if isinstance(rnn_states_selected, np.ndarray):
-        #                         rnn_states_selected = torch.from_numpy(rnn_states_selected).float().to(self.device)
-                        
-        #                 if masks_batch is not None:
-        #                     masks_selected = masks_batch[state_indices_np]
-        #                     if isinstance(masks_selected, np.ndarray):
-        #                         masks_selected = torch.from_numpy(masks_selected).float().to(self.device)
-                        
-        #                 if available_actions_batch is not None:
-        #                     available_actions_selected = available_actions_batch[state_indices_np]
-        #                     if isinstance(available_actions_selected, np.ndarray):
-        #                         available_actions_selected = torch.from_numpy(available_actions_selected).long().to(self.device)
-                        
-        #                 # Get action probabilities (with gradients enabled for diversity loss)
-        #                 action_probs, _ = self.policy.get_probs(
-        #                     rep_obs,
-        #                     rnn_states_selected,
-        #                     masks_selected,
-        #                     available_actions=available_actions_selected
-        #                 )
-        #                 # action_probs shape: [num_states, action_dim]
-        #                 # Use micro diversity: keep all states, don't average (matching test-time micro diversity)
-        #                 # This computes diversity across all individual states
-        #                 action_probs_list.append(action_probs)  # [num_states, action_dim]
-                        
-        #                 # Release temporary tensors to free memory
-        #                 del w_tensor, lambda_tensor, w_batch_tensor, lambda_batch_tensor, grid_selected
-        #                 del rep_obs, rnn_states_selected, masks_selected, available_actions_selected
-                    
-        #             # Compute micro diversity loss (using all state samples, not averaging first)
-        #             if len(action_probs_list) >= 2:
-        #                 diversity_loss = compute_diversity_loss_from_probs(
-        #                     action_probs_list,
-        #                     lambda_cond=0.2
-        #                 )
-                        
-        #                 # Compute H_mix and H_cond for logging (using detached tensors to save memory)
-        #                 with torch.no_grad():
-        #                     # Use detached copies to avoid keeping gradients in memory
-        #                     action_probs_list_detached = [probs.detach() for probs in action_probs_list]
-        #                     mixed_probs = torch.stack(action_probs_list_detached, dim=0).mean(dim=0)  # [num_states, action_dim]
-        #                     eps = 1e-8
-        #                     H_mix = -(mixed_probs * (mixed_probs + eps).log()).sum(dim=-1).mean().item()
-                            
-        #                     # Average conditional entropy: entropy of each parameter group distribution
-        #                     cond_entropies = []
-        #                     for probs in action_probs_list_detached:
-        #                         H_w = -(probs * (probs + eps).log()).sum(dim=-1).mean()
-        #                         cond_entropies.append(H_w)
-        #                     H_cond = torch.stack(cond_entropies).mean().item()
-                            
-        #                     # Release detached copies
-        #                     del action_probs_list_detached, mixed_probs, cond_entropies
-                        
-        #                 # Store reference for cleanup after backward pass
-        #                 # Note: action_probs_list is still needed for diversity_loss gradient computation
-        #                 # We cannot delete it until after loss.backward()
-        #                 action_probs_list_for_cleanup = action_probs_list
-        #                 # logger.info(f"Micro diversity loss: {diversity_loss.item():.6f}, H_mix: {H_mix:.6f}, H_cond: {H_cond:.6f}, unique pairs: {len(unique_pairs)}, states used: {num_states_to_use}")
-        # # Shufan: diversity loss for agent 0--  
         if backward_step and turn_on:
             # Subtract diversity loss to encourage diversity (maximize diversity)
-            #Shufan: add diversity term for hsp_dynamic, for other method, the term=0
             # dist_entropy may be (batch,) with multi-head; reduce to scalar for loss.backward()
             entropy_scalar = dist_entropy.mean() if dist_entropy.dim() > 0 else dist_entropy
             loss = policy_loss - entropy_scalar * self.entropy_coef #- diversity_loss * self._diversity_coef
@@ -580,7 +434,7 @@ class R_MAPPO:
         train_info["upper_clip_rate"] = 0
         train_info["lower_clip_rate"] = 0
         train_info["entropy_coef"] = 0
-        train_info["diversity_loss"] = 0# Shufan: add diversity loss for hsp_dynamic, for other method, the term=0
+        train_info["diversity_loss"] = 0
 
         for _ in range(self.ppo_epoch):
             if self._use_recurrent_policy:
@@ -601,7 +455,7 @@ class R_MAPPO:
                     upper_rate,
                     lower_rate,
                     entropy_coef,
-                    diversity_loss,# Shufan: add diversity loss for hsp_dynamic, for other method, the term=0
+                    diversity_loss,
                 ) = self.ppo_update(sample, turn_on, **kwargs)
 
                 train_info["value_loss"] += value_loss.item()
@@ -619,7 +473,7 @@ class R_MAPPO:
                 train_info["upper_clip_rate"] += upper_rate.item()
                 train_info["lower_clip_rate"] += lower_rate.item()
                 train_info["entropy_coef"] += entropy_coef
-                train_info["diversity_loss"] += diversity_loss# Shufan: add diversity loss for hsp_dynamic, for other method, the term=0
+                train_info["diversity_loss"] += diversity_loss
 
         num_updates = self.ppo_epoch * self.num_mini_batch
 
