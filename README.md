@@ -37,15 +37,9 @@ bash shell/train_adaptive_multi_head_meta.sh {layout}
 
 We conduct a human-AI coordination experiment based on Overcooked environment. The trajectories data can be found on [data](https://huggingface.co/datasets/Sh5fah/MHD_human_exp/tree/main).
 
-The dataset keeps the same format as the human-human interaction data offered by [Overcooked-ai](https://github.com/HumanCompatibleAI/overcooked_ai). Trajectories are stored as a pandas `DataFrame` pickle: **one row is one joint timestep** of a human–AI episode. Convert from Flask JSON with:
+The dataset keeps the same format as the human-human interaction data offered by [Overcooked-ai](https://github.com/HumanCompatibleAI/overcooked_ai). Trajectories are stored as a pandas `DataFrame` pickle: **one row is one joint timestep** of a human–AI episode. The file records as follows: 
 
-```shell
-python zsceval/human_exp/json_trajs_to_hh2019.py --curated
-```
-
-Curated pickle: `zsceval/human_exp/data/human_exp_hh2019_curated.pickle` (Player IDs 1–55 except 4/9/29, plus named participants 56–63; SP partners dropped).
-
-| Column | What it records |
+| Column | Description |
 |---|---|
 | `trial_id` | Integer episode index after conversion. |
 | `layout_name` | Web / JS layout name. |
@@ -55,8 +49,8 @@ Curated pickle: `zsceval/human_exp/data/human_exp_hh2019_curated.pickle` (Player
 | `player_1_id` | Integer id of the agent in slot 1. |
 | `player_0_is_human` | `True` if slot 0 is the human player. |
 | `player_1_is_human` | `True` if slot 1 is the human player. |
-| `state` | JSON string of the Overcooked state **before** this step’s actions (both chefs, held objects, pots / items). |
-| `joint_action` | JSON string of the two simultaneous actions, e.g. `[[0, -1], "INTERACT"]` (N/S/E/W/`[0,0]`/INTERACT). |
+| `state` | JSON string of the Overcooked state **before** this step’s actions. |
+| `joint_action` | JSON string of the two simultaneous actions. |
 | `reward` | Sparse team reward for this step: **5** if a soup is delivered, else 0. |
 | `score` | Cumulative web score up to this step (20 points per soup on the UI). |
 | `score_total` | Episode total web score (same 20-per-soup scale). |
@@ -65,8 +59,8 @@ Curated pickle: `zsceval/human_exp/data/human_exp_hh2019_curated.pickle` (Player
 | `button_press_total` | Cumulative `button_press` from the start of the episode through this step. |
 | `timesteps_since_interact` | Steps since the human last took INTERACT. |
 | `traj_id` | Original Flask trajectory id (filename / timestamp, includes `human=0` or `human=1`). |
-| `player_name` | Original Player ID from the before-game form (e.g. `54`, `shufanw1`). |
-| `partner_algo` | AI teammate method (`FCP`, `MEP`, `MHD`, …). |
+| `player_name` | Original Player ID from the before-game form. |
+| `partner_algo` | AI teammate method. |
 | `partner_policy_name` | Checkpoint / policy name of the AI teammate. |
 | `partner_model_path` | Path to the AI actor `.pt` file. |
 
