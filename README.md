@@ -47,12 +47,12 @@ Curated pickle: `zsceval/human_exp/data/human_exp_hh2019_curated.pickle` (Player
 
 | Column | What it records |
 |---|---|
-| `trial_id` | Integer episode index after conversion (one id per JSON game). |
-| `layout_name` | Web / JS layout name (`coordination_ring`, `asymmetric_advantages`, `random0`, …). |
-| `layout_py` | Python layout name used in this repo (`random1`, `unident_s`, `random0`, …). |
+| `trial_id` | Integer episode index after conversion. |
+| `layout_name` | Web / JS layout name. |
+| `layout_py` | Python layout name used in this repo. |
 | `cur_gameloop` | Timestep index inside the episode, starting at 0. |
-| `player_0_id` | Integer id of the agent in slot 0. Human: 1–63 as below. AI: negative hash of the checkpoint. |
-| `player_1_id` | Integer id of the agent in slot 1 (same encoding as `player_0_id`). |
+| `player_0_id` | Integer id of the agent in slot 0. |
+| `player_1_id` | Integer id of the agent in slot 1. |
 | `player_0_is_human` | `True` if slot 0 is the human player. |
 | `player_1_is_human` | `True` if slot 1 is the human player. |
 | `state` | JSON string of the Overcooked state **before** this step’s actions (both chefs, held objects, pots / items). |
@@ -70,4 +70,4 @@ Curated pickle: `zsceval/human_exp/data/human_exp_hh2019_curated.pickle` (Player
 | `partner_policy_name` | Checkpoint / policy name of the AI teammate. |
 | `partner_model_path` | Path to the AI actor `.pt` file. |
 
-Named humans in the curated set: `BojunWu1=56`, `BojunWu2=57`, `GaolingShi1=58`, `shufanw1=59`, `shufanw2=60`, `QihangCai1=61`, `JingyuDuan=62`, `JingyuDuan1=63`. Group one episode by `(trial_id, layout_name, player_0_id, player_1_id)` and sort by `cur_gameloop`. 
+
