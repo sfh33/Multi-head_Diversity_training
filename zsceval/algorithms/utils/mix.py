@@ -99,7 +99,7 @@ class MIXBase(nn.Module):
                     else:
                         # Automatically handle any Box with 3D shape as CNN input
                         self.cnn_keys.append(key)
-                #Shufan: add continuous embeddings for lambda and w
+              
                 elif len(key_obs_shape) == 2:
                     # 2D shape - treat as MLP input (flatten to 1D)
                     self.mlp_keys.append(key)
@@ -175,10 +175,10 @@ class MIXBase(nn.Module):
         if len(self.embed_keys) > 0:
             self.embed = self._build_embed_model(obs_shape)
 
-        #Shufan: add continuous embeddings model construction--
+       
         if len(self.continuous_embed_keys) > 0:
             self.continuous_embed = self._build_continuous_embed_model(obs_shape)
-        #--Shufan: add continuous embeddings input construction
+   
         if len(self.mlp_keys) > 0:
             self.mlp = self._build_mlp_model(
                 obs_shape,
@@ -348,7 +348,7 @@ class MIXBase(nn.Module):
 
         return nn.Embedding(self.n_embed_input, self.n_embed_output)
 
-    #Shufan: build continuous embeddings model--
+  
     def _build_continuous_embed_model(self, obs_shape):
         """
         Build embedding model for continuous values (lambda, w).
