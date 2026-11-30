@@ -68,7 +68,7 @@ def get_overcooked_args(parser: argparse.ArgumentParser) -> argparse.ArgumentPar
     parser.add_argument("--overcooked_version", default="old", type=str, choices=["new", "old"])
     parser.add_argument("--random_index", default=False, action="store_true")
     parser.add_argument("--use_hsp", default=False, action="store_true")
-    #Shufan: bias and dynamic human perference --
+
     parser.add_argument("--use_hsp_dynamic",default=False, action="store_true")
     parser.add_argument(
         "--w0_max",
@@ -102,7 +102,6 @@ def get_overcooked_args(parser: argparse.ArgumentParser) -> argparse.ArgumentPar
         help="discounted factor for environment subtasks"
     )
     parser.add_argument("--continue_sample",default=False, action="store_true")
-    #-- Shufan: bias and dynamic human perference
     parser.add_argument("--w0_offset", default=0, type=int)
     parser.add_argument(
         "--w0",
@@ -120,7 +119,7 @@ def get_overcooked_args(parser: argparse.ArgumentParser) -> argparse.ArgumentPar
     parser.add_argument("--num_initial_state", type=int, default=5)
     parser.add_argument("--replay_return_threshold", type=float, default=0.75)
     
-    # Shufan: Stratified sampling arguments
+
     parser.add_argument(
         "--use_stratified_sampling",
         action="store_true",
@@ -204,5 +203,4 @@ def get_overcooked_args(parser: argparse.ArgumentParser) -> argparse.ArgumentPar
             "env obs to match the actor (symmetric / no-identity runs leave this off)."
         ),
     )
-    # Shufan: Stratified sampling arguments
     return parser
