@@ -729,7 +729,7 @@ class OvercookedGridworld:
                     pots_states_dict[soup_type]["partially_full"].append(pot_pos)
 
         return pots_states_dict
-    #Shufan: monitor the cooking progress--
+
     def get_pot_progress(self,state):
         n_pots = len(self.get_pot_locations())
         pots_progress_dict = {f"pot_{i}": defaultdict(list) for i in range(n_pots)}
@@ -746,7 +746,7 @@ class OvercookedGridworld:
                 else:
                     raise ValueError(f"Pot with more than {self.num_items_for_soup} items")
         return pots_progress_dict
-    #-- Shufan: monitor the cooking progress
+  
 
 
 
@@ -786,9 +786,9 @@ class OvercookedGridworld:
             sparse_reward_by_agent,
             shaped_reward_by_agent,
             shaped_info_by_agent,
-            #Shufan: pot progress info--
+      
             progress_info_by_pot,
-            #--Shufan: pot progress info
+    
         ) = self.resolve_interacts(new_state, joint_action)
 
         assert new_state.player_positions == state.player_positions
@@ -807,9 +807,8 @@ class OvercookedGridworld:
             "sparse_reward_by_agent": sparse_reward_by_agent,
             "shaped_reward_by_agent": shaped_reward_by_agent,
             "shaped_info_by_agent": shaped_info_by_agent,
-            #Shufan: pot progress info--
             "progress_info_by_pot": progress_info_by_pot,
-            #--Shufan: pot progress info
+        
         }
 
 
@@ -823,9 +822,9 @@ class OvercookedGridworld:
         first and then player 2's, without doing anything like collision checking.
         """
         pot_states = self.get_pot_states(new_state)
-        #Shufan: using pot progress updating weights--
+   
         pots_progress = self.get_pot_progress(new_state)
-        #-- Shufan: using pot progress updating weights
+
         ready_pots = pot_states["tomato"]["ready"] + pot_states["onion"]["ready"]
         cooking_pots = ready_pots + pot_states["tomato"]["cooking"] + pot_states["onion"]["cooking"]
         nearly_ready_pots = (
@@ -918,7 +917,7 @@ class OvercookedGridworld:
             else:
                 shaped_info[player_idx]["IDLE_INTERACT_EMPTY"] += 1
 
-        return sparse_reward, shaped_reward, shaped_info, pots_progress #Shufan: add a pot progress info
+        return sparse_reward, shaped_reward, shaped_info, pots_progress 
 
     def deliver_soup(self, state, player, soup_obj):
         """
