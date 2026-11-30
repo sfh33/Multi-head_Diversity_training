@@ -209,9 +209,7 @@ class OvercookedEnv:
         env_info["shaped_info_by_agent"] = mdp_infos["shaped_info_by_agent"]
         env_info["phi_s"] = mdp_infos["phi_s"] if "phi_s" in mdp_infos else None
         env_info["phi_s_prime"] = mdp_infos["phi_s_prime"] if "phi_s_prime" in mdp_infos else None
-        #Shufan: pot progress info --
         env_info["pots_progress"] = mdp_infos["progress_info_by_pot"]
-        #--Shufan: pot progress info
         return env_info
 
     # MARK: info
@@ -448,9 +446,7 @@ class Overcooked(gym.Env):
         self.reward_shaping_horizon = all_args.reward_shaping_horizon
         self.use_phi = all_args.use_phi
         self.use_hsp = all_args.use_hsp
-        #Shufan: use bias and dynamic human preference--
         self.use_hsp_dynamic = all_args.use_hsp_dynamic
-        #--Shufan: use bias and dynamic human preference--
         self.store_traj = getattr(all_args, "store_traj", False)
         self.rank = rank
         self.random_index = all_args.random_index
@@ -460,7 +456,6 @@ class Overcooked(gym.Env):
             w_dict = {"w0": f"{self.w0}", "w1": f"{self.w1}"}
             logger.debug("hsp weights:\n" + pprint.pformat(w_dict, compact=True, width=120))
             self.cumulative_hidden_reward = np.zeros(2)
-        # Shufan: bias and dynamic environment --
         ### set the reward function
         if self.use_hsp_dynamic:
             self.continue_sample = all_args.continue_sample
@@ -493,7 +488,6 @@ class Overcooked(gym.Env):
             self.w0_agent1 = None  # per-agent w0 for self-play; agent0 uses self.w0
             # Don't set self.seed as attribute - it would overwrite the seed() method from gym.Env
             # self.seed = getattr(all_args, "seed", None)  # Commented out to avoid overwriting seed() method
-        # -- Shufan: bias and dynamic environment
         self.use_available_actions = getattr(all_args, "use_available_actions", True)
         self.use_render = all_args.use_render
         self.num_agents = all_args.num_agents
@@ -516,9 +510,9 @@ class Overcooked(gym.Env):
             "num_initial_state": all_args.num_initial_state,
             "replay_return_threshold": all_args.replay_return_threshold,
         }
-        #Shufan: store the number of inital states--
+
         self.num_initial_state = all_args.num_initial_state
-        #--Shufan: store the number of inital states
+
         self.mdp_fn = lambda: OvercookedGridworld.from_layout_name(**mdp_params)
         self.base_mdp = self.mdp_fn()
         self.base_env = OvercookedEnv(
@@ -544,10 +538,10 @@ class Overcooked(gym.Env):
         self.featurize_fn_mapping = {
             "ppo": self.featurize_fn_ppo,
             "bc": self.featurize_fn_bc,
-            #Shufan: hsp_dynamic environment state encoding defination--
+
             "human_ppo": self.featurize_fn_ppo,
             "human_bc": self.featurize_fn_bc,
-            #--Shufan: hsp_dynamic environment state encoding defination--
+
         }
         self.reset_featurize_type(featurize_type=featurize_type)  # default agents are both ppo
         if self.all_args.algorithm_name == "population":
@@ -560,7 +554,7 @@ class Overcooked(gym.Env):
         else:
             self.script_agent = [None, None]
 
-    #Shufan: set the initial w0 for hsp dynamic (lambda is unused, always 0)--
+ 
     def sample_w0_lambda(self): # continuous w0 space; lambda is fixed at 0
         if self.continue_sample:
             sampled_w0 = np.random.uniform(self.w0_min, self.w0_max).astype(np.float32)
@@ -597,9 +591,9 @@ class Overcooked(gym.Env):
         if log:
             wlam_dict = {"w0": f"{self.w0}", "w1": f"{self.w1}"}
             logger.debug("hsp weights:\n" + pprint.pformat(wlam_dict, compact=True, width=120))
-    #-- Shufan: set the initial w0 and lambda for hsp dynamic
 
-    def reset_featurize_type(self, featurize_type=("ppo", "ppo")): #Shufan: add featurize_type called human_ppo and human_bc
+
+    def reset_featurize_type(self, featurize_type=("ppo", "ppo")): 
         assert len(featurize_type) == 2
         self.featurize_type = featurize_type
         self.featurize_fn = lambda state: [
@@ -643,10 +637,10 @@ class Overcooked(gym.Env):
         return [a[0] for a in list(action)]
 
     def _observation_space(self, featurize_type):
-        #Shufan: add a human observation space--
+ 
         if self.use_hsp_dynamic:
-            return {"ppo": self.ppo_observation_space, "bc": self.bc_observation_space, "human_ppo": self.human_observation_space,"human_bc":self.human_observation_space}[featurize_type] #Shufan: add a human observation space
-        #--Shufan: add a human observation space
+            return {"ppo": self.ppo_observation_space, "bc": self.bc_observation_space, "human_ppo": self.human_observation_space,"human_bc":self.human_observation_space}[featurize_type] 
+
         else:
             return {"ppo": self.ppo_observation_space, "bc": self.bc_observation_space}[featurize_type]
 
@@ -668,7 +662,7 @@ class Overcooked(gym.Env):
         low = np.ones(obs_shape) * -100
         self.bc_observation_space = gym.spaces.Box(np.float32(low), np.float32(high), dtype=np.float32)
 
-        # Shufan: bias and dynamic obs space --
+
         if self.use_hsp_dynamic:
             #grid obs (original observation of layouts)
             featurize_fn_ppo = self.featurize_fn_ppo
@@ -861,7 +855,7 @@ class Overcooked(gym.Env):
                 # shaped_reward_p1 = (
                 #     hidden_reward[1] + self.reward_shaping_factor * dense_reward[1]
                 # )
-            # Shufan: hsp_dynamic reward calculate--
+
             elif self.use_hsp_dynamic and getattr(self, "use_meta_multi_head_selfplay", False):
                 # Per-agent w0; Head 3 (Generalist) -> same as partner in train_bias_agents: w1·shaped + sparse*w1[-1] + factor*dense
                 from zsceval.envs.overcooked.overcooked_ai_py.mdp.overcooked_mdp import (
@@ -952,7 +946,7 @@ class Overcooked(gym.Env):
                     shaped_reward_p0 = hidden_reward[0] + self.reward_shaping_factor * dense_reward[0]
                     shaped_reward_p1 = hidden_reward[1]
                 self.cumulative_hidden_reward += hidden_reward
-            #--Shufan: hsp_dynamic reward calculate
+  
 
             else:
                 dense_reward = info["shaped_r_by_agent"]
@@ -1023,7 +1017,7 @@ class Overcooked(gym.Env):
             if self.store_traj:
                 self._last_ep_sparse_r = info.get("episode", {}).get("ep_sparse_r")
                 self._store_trajectory()
-            if self.use_hsp or self.use_hsp_dynamic: #Shufan
+            if self.use_hsp or self.use_hsp_dynamic: 
                 info["episode"]["ep_hidden_r_by_agent"] = self.cumulative_hidden_reward
             info["bad_transition"] = True
         else:
@@ -1034,7 +1028,7 @@ class Overcooked(gym.Env):
         else:
             ob_p0, ob_p1 = self.featurize_fn(next_state)  # generate grid_space for both player
 
-            # Shufan: hsp_dynamic human observation space (grid + w [+ head_id])--
+     
             # Convert to Dict format if featurize_type includes human_ppo
             if self.use_hsp_dynamic:
                 if getattr(self, "use_meta_multi_head_selfplay", False):
@@ -1065,7 +1059,7 @@ class Overcooked(gym.Env):
                     elif getattr(self, "use_meta_multi_head", False):
                         full_ob_p1["head_id"] = np.array([getattr(self, "current_head_id", 0)], dtype=np.float32)
                     ob_p1 = full_ob_p1.copy()
-            # --Shufan: hsp_dynamic human observation space (grid + w [+ head_id])--
+        
 
             both_agents_ob = (ob_p0, ob_p1)
             if self.agent_idx == 1:
@@ -1129,7 +1123,6 @@ class Overcooked(gym.Env):
         else:
             ob_p0, ob_p1 = self.featurize_fn(self.base_env.state)
 
-            # Shufan: hsp_dynamic human observation space (grid + w [+ head_id])--
             # Convert to Dict format if featurize_type includes human_ppo
             if self.use_hsp_dynamic:
                 if getattr(self, "use_meta_multi_head_selfplay", False):
@@ -1160,7 +1153,7 @@ class Overcooked(gym.Env):
                     elif getattr(self, "use_meta_multi_head", False):
                         full_ob_p1["head_id"] = np.array([getattr(self, "current_head_id", 0)], dtype=np.float32)
                     ob_p1 = full_ob_p1.copy()
-            # --Shufan: hsp_dynamic human observation space (grid + w [+ head_id])--
+ 
             both_agents_ob = (ob_p0, ob_p1)
             if self.agent_idx == 1:
                 both_agents_ob = (ob_p1, ob_p0)
@@ -1193,7 +1186,7 @@ class Overcooked(gym.Env):
             self.traj_to_store = []
             self.traj_to_store.append(self.base_env.state.to_dict())
 
-        if self.use_hsp or self.use_hsp_dynamic: #Shufan: reset the cumulative hidden reward everytime the environment is reset
+        if self.use_hsp or self.use_hsp_dynamic: 
             self.cumulative_hidden_reward = np.zeros(2)
 
         share_obs = self._gen_share_observation(self.base_env.state)
