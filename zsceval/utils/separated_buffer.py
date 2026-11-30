@@ -30,7 +30,7 @@ class SeparatedReplayBuffer:
         obs_shape = get_shape_from_obs_space(obs_space)
         share_obs_shape = get_shape_from_obs_space(share_obs_space)
 
-        #Shufan: let buffer support Dict observation space
+
         # Check if observation space is Dict
         self.obs_is_dict = obs_space.__class__.__name__ == "Dict"
         self.share_obs_is_dict = share_obs_space.__class__.__name__ == "Dict"
@@ -127,7 +127,6 @@ class SeparatedReplayBuffer:
         active_masks=None,
         available_actions=None,
     ):
-        #Shufan: Handle Dict observation space, each key's data stored separately
         if self.share_obs_is_dict:
             for key in self.share_obs.keys():
                 self.share_obs[key][self.step + 1] = share_obs[key].copy()
@@ -170,7 +169,7 @@ class SeparatedReplayBuffer:
         active_masks=None,
         available_actions=None,
     ):
-        # Shufan: Handle Dict observation space, each key's data stored separately
+        
         if self.share_obs_is_dict:
             for key in self.share_obs.keys():
                 self.share_obs[key][self.step] = share_obs[key].copy()
@@ -199,7 +198,7 @@ class SeparatedReplayBuffer:
         self.step = (self.step + 1) % self.episode_length
 
     def after_update(self):
-        # Shufan: Handle Dict observation space
+
         if self.share_obs_is_dict:
             for key in self.share_obs.keys():
                 self.share_obs[key][0] = self.share_obs[key][-1].copy()
@@ -411,7 +410,7 @@ class SeparatedReplayBuffer:
         rand = torch.randperm(batch_size).numpy()
         sampler = [rand[i * mini_batch_size : (i + 1) * mini_batch_size] for i in range(num_mini_batch)]
 
-        # Shufan:Handle Dict observation space
+  
         if self.share_obs_is_dict:
             share_obs = {key: self.share_obs[key][:-1].reshape(-1, *self.share_obs[key].shape[2:]) 
                         for key in self.share_obs.keys()}
@@ -437,7 +436,7 @@ class SeparatedReplayBuffer:
 
         for indices in sampler:
             # obs size [T+1 N Dim]-->[T N Dim]-->[T*N,Dim]-->[index,Dim]
-            # Shufan: Handle the Dict observation space
+   
             if self.share_obs_is_dict:
                 share_obs_batch = {key: share_obs[key][indices] for key in share_obs.keys()}
             else:
@@ -491,7 +490,7 @@ class SeparatedReplayBuffer:
 
             for offset in range(num_envs_per_batch):
                 ind = perm[start_ind + offset]
-                # Shufan:Handle Dict observation space
+
                 if self.share_obs_is_dict:
                     share_obs_batch.append({key: self.share_obs[key][:-1, ind] for key in self.share_obs.keys()})
                 else:
@@ -516,7 +515,7 @@ class SeparatedReplayBuffer:
             # [N[T, dim]]
             T, N = self.episode_length, num_envs_per_batch
             # These are all from_numpys of size (T, N, -1)
-            # Shufan: Handle Dict observation space
+ 
             if self.share_obs_is_dict:
                 share_obs_batch = {key: np.stack([item[key] for item in share_obs_batch], 1) 
                                   for key in share_obs_batch[0].keys()}
@@ -543,7 +542,7 @@ class SeparatedReplayBuffer:
             rnn_states_critic_batch = np.stack(rnn_states_critic_batch, 1).reshape(N, *self.rnn_states_critic.shape[2:])
 
             # Flatten the (T, N, ...) from_numpys to (T * N, ...)
-            # Shufan: Handle Dict observation space
+ 
             if self.share_obs_is_dict:
                 share_obs_batch = {key: _flatten(T, N, share_obs_batch[key]) for key in share_obs_batch.keys()}
             else:
@@ -583,7 +582,6 @@ class SeparatedReplayBuffer:
         rand = torch.randperm(data_chunks).numpy()
         sampler = [rand[i * mini_batch_size : (i + 1) * mini_batch_size] for i in range(num_mini_batch)]
 
-        # Shufan:Handle Dict observation space
         if self.share_obs_is_dict:
             share_obs = {key: self.share_obs[key][:-1].transpose(1, 0, 2, 3, 4).reshape(-1, *self.share_obs[key].shape[2:]) 
                         if len(self.share_obs[key].shape) > 3 
@@ -640,7 +638,7 @@ class SeparatedReplayBuffer:
             for index in indices:
                 ind = index * data_chunk_length
                 # size [T+1 N M Dim]-->[T N Dim]-->[N T Dim]-->[T*N,Dim]-->[L,Dim]
-                # Shufan: Handle Dict observation space
+     
                 if self.share_obs_is_dict:
                     share_obs_batch.append({key: share_obs[key][ind : ind + data_chunk_length] for key in share_obs.keys()})
                 else:
@@ -666,7 +664,7 @@ class SeparatedReplayBuffer:
             L, N = data_chunk_length, mini_batch_size
 
             # These are all from_numpys of size (N, L, Dim)
-            # Shufan: Handle Dict observation space
+   
             if self.share_obs_is_dict:
                 share_obs_batch = {key: np.stack([item[key] for item in share_obs_batch]) 
                                   for key in share_obs_batch[0].keys()}
@@ -694,7 +692,7 @@ class SeparatedReplayBuffer:
             rnn_states_critic_batch = np.stack(rnn_states_critic_batch).reshape(N, *self.rnn_states_critic.shape[2:])
 
             # Flatten the (L, N, ...) from_numpys to (L * N, ...)
-            # Shufan: Handle Dict observation space
+  
             if self.share_obs_is_dict:
                 share_obs_batch = {key: _flatten(L, N, share_obs_batch[key]) for key in share_obs_batch.keys()}
             else:
