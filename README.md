@@ -59,9 +59,7 @@ The dataset keeps the same format as the human-human interaction data offered by
 | `button_press_total` | Cumulative `button_press` from the start of the episode through this step. |
 | `timesteps_since_interact` | Steps since the human last took INTERACT. |
 | `traj_id` | Original Flask trajectory id (filename / timestamp, includes `human=0` or `human=1`). |
-| `player_name` | Original Player ID from the before-game form. |
 | `partner_algo` | AI teammate method. |
-| `partner_policy_name` | Checkpoint / policy name of the AI teammate. |
-| `partner_model_path` | Path to the AI actor `.pt` file. |
+
 
 
