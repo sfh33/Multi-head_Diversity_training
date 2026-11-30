@@ -512,7 +512,7 @@ def dummyvecenvworker(remote, parent_remote, env_fns_wrapper: CloudpickleWrapper
         elif cmd == "reset_task":
             ob = share_dummy_vecenv.reset_task()
             remote.send(ob)
-        # Shufan: reset the w0 and lambda--
+ 
         elif cmd == "sample_hsp_dynamic_params":
             # data can be (num_groups, training_progress) or just num_groups
             if isinstance(data, tuple):
@@ -531,7 +531,7 @@ def dummyvecenvworker(remote, parent_remote, env_fns_wrapper: CloudpickleWrapper
             params = share_dummy_vecenv.get_hsp_dynamic_params(data)
             remote.send(params)
 
-        #--Shufan: reset the w0 and lambda
+ 
         elif cmd == "render":
             if data == "rgb_array":
                 fr = share_dummy_vecenv.render(mode=data)
@@ -660,7 +660,7 @@ class ShareSubprocDummyBatchVecEnv(ShareVecEnv):
             remote.send(("reset_task", None))
         return self._merge_batch([remote.recv() for remote in self.remotes])
     
-    #Shufan: reset the environment weight and lambda--
+
     def reset_hsp_dynamic_params(self, num_groups=None, training_progress=None):
         """
         Reset HSP dynamic parameters by sampling new (w, lambda) groups.
@@ -730,7 +730,7 @@ class ShareSubprocDummyBatchVecEnv(ShareVecEnv):
             remote.recv()
         
        
-    #--Shufan: reset the environment weight and lambda
+  
 
     def anneal_reward_shaping_factor(self, steps):
         step_batchs = self._split_batch(steps)
@@ -1552,7 +1552,7 @@ class ShareDummyVecEnv(ShareVecEnv):
         results = [env.reset() for env in self.envs]
         return np.stack(results)
     
-    #Shufan: reset w0 and lambda--
+  
     def sample_hsp_dynamic_params(self, num_groups=None, training_progress=None):
         """
         Sample HSP dynamic parameters.
@@ -1771,7 +1771,7 @@ class ShareDummyVecEnv(ShareVecEnv):
                 params.append((None, None, None))
         
         return params
-    #--Shufan: reset w0 and lambda
+
 
     def get_agent_pos_and_ors(self, env_agent_pairs):
         result = []
