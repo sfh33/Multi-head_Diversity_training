@@ -213,7 +213,7 @@ class Runner:
                     # policy network
                     if self.algorithm_name in ["e3t"] and agent_id > 0:  # agent0 is the ego agent
                         po = Policy(
-                            agent_args, # Shufan: agent_args = self.all_args 
+                            agent_args, 
                             self.envs.observation_space[agent_id],
                             share_observation_space,
                             self.envs.action_space[agent_id],
