@@ -512,7 +512,7 @@ def dummyvecenvworker(remote, parent_remote, env_fns_wrapper: CloudpickleWrapper
         elif cmd == "reset_task":
             ob = share_dummy_vecenv.reset_task()
             remote.send(ob)
- 
+   
         elif cmd == "sample_hsp_dynamic_params":
             # data can be (num_groups, training_progress) or just num_groups
             if isinstance(data, tuple):
@@ -531,7 +531,7 @@ def dummyvecenvworker(remote, parent_remote, env_fns_wrapper: CloudpickleWrapper
             params = share_dummy_vecenv.get_hsp_dynamic_params(data)
             remote.send(params)
 
- 
+     
         elif cmd == "render":
             if data == "rgb_array":
                 fr = share_dummy_vecenv.render(mode=data)
@@ -660,7 +660,7 @@ class ShareSubprocDummyBatchVecEnv(ShareVecEnv):
             remote.send(("reset_task", None))
         return self._merge_batch([remote.recv() for remote in self.remotes])
     
-
+  
     def reset_hsp_dynamic_params(self, num_groups=None, training_progress=None):
         """
         Reset HSP dynamic parameters by sampling new (w, lambda) groups.
@@ -1605,7 +1605,8 @@ class ShareDummyVecEnv(ShareVecEnv):
                             f"values and positive sum, e.g. '0.1,0.2,0.3,0.4'."
                         ) from e
             params = sample_head_then_w_for_adaptive_training(
-                num_groups, w0_dim=w0_dim, lam0_list=lam0_list, seed=seed, head_weights=head_weights
+                num_groups, w0_dim=w0_dim, lam0_list=lam0_list, seed=seed, head_weights=head_weights,
+                layout_name=first_env.layout_name,
             )
             return params
         
@@ -1614,10 +1615,11 @@ class ShareDummyVecEnv(ShareVecEnv):
         if use_meta_multi_head_selfplay:
             from zsceval.utils.meta_head_sampling import sample_w0_lam0_multi_head_selfplay
             w0_dim = len(first_env.w0_min)
-            lam0_list = getattr(first_env, "lam0_list", [0.0])
+            lam0_list = getattr(first_env, "lam0_list", [0.0, 3.0])
             seed = getattr(getattr(first_env, "all_args", None), "seed", None)
             params = sample_w0_lam0_multi_head_selfplay(
-                num_groups, w0_dim=w0_dim, lam0_list=lam0_list, seed=seed
+                num_groups, w0_dim=w0_dim, lam0_list=lam0_list, seed=seed,
+                layout_name=first_env.layout_name,
             )
             return params
         
@@ -1626,10 +1628,11 @@ class ShareDummyVecEnv(ShareVecEnv):
         if use_meta_multi_head:
             from zsceval.utils.meta_head_sampling import sample_w0_lam0_multi_head
             w0_dim = len(first_env.w0_min)
-            lam0_list = getattr(first_env, "lam0_list", [0.0])
+            lam0_list = getattr(first_env, "lam0_list", [0.0, 3.0])
             seed = getattr(getattr(first_env, "all_args", None), "seed", None)
             params = sample_w0_lam0_multi_head(
-                num_groups, w0_dim=w0_dim, lam0_list=lam0_list, seed=seed
+                num_groups, w0_dim=w0_dim, lam0_list=lam0_list, seed=seed,
+                layout_name=first_env.layout_name,
             )
             return params
         
