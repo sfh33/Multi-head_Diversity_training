@@ -209,7 +209,9 @@ class OvercookedEnv:
         env_info["shaped_info_by_agent"] = mdp_infos["shaped_info_by_agent"]
         env_info["phi_s"] = mdp_infos["phi_s"] if "phi_s" in mdp_infos else None
         env_info["phi_s_prime"] = mdp_infos["phi_s_prime"] if "phi_s_prime" in mdp_infos else None
+       
         env_info["pots_progress"] = mdp_infos["progress_info_by_pot"]
+      
         return env_info
 
     # MARK: info
@@ -446,7 +448,9 @@ class Overcooked(gym.Env):
         self.reward_shaping_horizon = all_args.reward_shaping_horizon
         self.use_phi = all_args.use_phi
         self.use_hsp = all_args.use_hsp
+
         self.use_hsp_dynamic = all_args.use_hsp_dynamic
+
         self.store_traj = getattr(all_args, "store_traj", False)
         self.rank = rank
         self.random_index = all_args.random_index
@@ -456,6 +460,7 @@ class Overcooked(gym.Env):
             w_dict = {"w0": f"{self.w0}", "w1": f"{self.w1}"}
             logger.debug("hsp weights:\n" + pprint.pformat(w_dict, compact=True, width=120))
             self.cumulative_hidden_reward = np.zeros(2)
+  
         ### set the reward function
         if self.use_hsp_dynamic:
             self.continue_sample = all_args.continue_sample
@@ -481,6 +486,10 @@ class Overcooked(gym.Env):
             self.use_meta_multi_head = getattr(all_args, "use_meta_multi_head", False)
             self.use_meta_multi_head_selfplay = getattr(all_args, "use_meta_multi_head_selfplay", False)
             self.use_adaptive_s2_multi_head_meta = getattr(all_args, "use_adaptive_s2_multi_head_meta", False)
+            if self.use_meta_multi_head or self.use_meta_multi_head_selfplay or self.use_adaptive_s2_multi_head_meta:
+                from zsceval.utils.meta_head_sampling import get_generalist_weights, get_layout_weight_bounds
+                self.w0_min, self.w0_max = get_layout_weight_bounds(all_args.layout_name)
+                self.w1 = get_generalist_weights(all_args.layout_name)
             self.adaptive_partner_head3_only = getattr(all_args, "adaptive_partner_head3_only", False)
             self.adaptive_head_weights = getattr(all_args, "adaptive_head_weights", None)
             self.current_head_id = 0
@@ -488,6 +497,7 @@ class Overcooked(gym.Env):
             self.w0_agent1 = None  # per-agent w0 for self-play; agent0 uses self.w0
             # Don't set self.seed as attribute - it would overwrite the seed() method from gym.Env
             # self.seed = getattr(all_args, "seed", None)  # Commented out to avoid overwriting seed() method
+  
         self.use_available_actions = getattr(all_args, "use_available_actions", True)
         self.use_render = all_args.use_render
         self.num_agents = all_args.num_agents
@@ -510,9 +520,9 @@ class Overcooked(gym.Env):
             "num_initial_state": all_args.num_initial_state,
             "replay_return_threshold": all_args.replay_return_threshold,
         }
-
+     
         self.num_initial_state = all_args.num_initial_state
-
+  
         self.mdp_fn = lambda: OvercookedGridworld.from_layout_name(**mdp_params)
         self.base_mdp = self.mdp_fn()
         self.base_env = OvercookedEnv(
@@ -538,10 +548,10 @@ class Overcooked(gym.Env):
         self.featurize_fn_mapping = {
             "ppo": self.featurize_fn_ppo,
             "bc": self.featurize_fn_bc,
-
+  
             "human_ppo": self.featurize_fn_ppo,
             "human_bc": self.featurize_fn_bc,
-
+   
         }
         self.reset_featurize_type(featurize_type=featurize_type)  # default agents are both ppo
         if self.all_args.algorithm_name == "population":
@@ -554,13 +564,15 @@ class Overcooked(gym.Env):
         else:
             self.script_agent = [None, None]
 
- 
-    def sample_w0_lambda(self): # continuous w0 space; lambda is fixed at 0
+
+    def sample_w0_lambda(self): # continuous w0 and lambda space, need a discrete space code
         if self.continue_sample:
             sampled_w0 = np.random.uniform(self.w0_min, self.w0_max).astype(np.float32)
+            sampled_lam0 = np.float32(np.random.uniform(min(self.lam0_list),max(self.lam0_list)))
         else:
             sampled_w0 = [random.choice(sublist) for sublist in self.w0_list]
-        return sampled_w0, 0.0
+            sampled_lam0 = random.choice(self.lam0_list)
+        return sampled_w0, sampled_lam0
 
     def reset_hsp_dynamic_parameters(self, sampled=None, head_id=None, head_id_agent0=None, head_id_agent1=None, w0_agent1=None, log=True):
         if sampled is None:
@@ -568,7 +580,7 @@ class Overcooked(gym.Env):
         else:
             sampled_w0, sampled_lam0 = sampled
         self.w0 = np.array(sampled_w0, copy=True)
-        self.lam0 = 0.0  # unused: not in obs, does not reweight reward
+        self.lam0 = float(sampled_lam0)
         self.curr_w0 = np.array(sampled_w0, copy=True)
         if w0_agent1 is not None:
             self.w0_agent1 = np.array(w0_agent1, copy=True)
@@ -589,9 +601,8 @@ class Overcooked(gym.Env):
             self.current_head_id_per_agent[0] = 0
             self.current_head_id_per_agent[1] = 0
         if log:
-            wlam_dict = {"w0": f"{self.w0}", "w1": f"{self.w1}"}
+            wlam_dict = {"w0": f"{self.w0}", "w1": f"{self.w1}","lambda0": f"{self.lam0}"}
             logger.debug("hsp weights:\n" + pprint.pformat(wlam_dict, compact=True, width=120))
-
 
     def reset_featurize_type(self, featurize_type=("ppo", "ppo")): 
         assert len(featurize_type) == 2
@@ -640,7 +651,7 @@ class Overcooked(gym.Env):
  
         if self.use_hsp_dynamic:
             return {"ppo": self.ppo_observation_space, "bc": self.bc_observation_space, "human_ppo": self.human_observation_space,"human_bc":self.human_observation_space}[featurize_type] 
-
+  
         else:
             return {"ppo": self.ppo_observation_space, "bc": self.bc_observation_space}[featurize_type]
 
@@ -662,7 +673,7 @@ class Overcooked(gym.Env):
         low = np.ones(obs_shape) * -100
         self.bc_observation_space = gym.spaces.Box(np.float32(low), np.float32(high), dtype=np.float32)
 
-
+   
         if self.use_hsp_dynamic:
             #grid obs (original observation of layouts)
             featurize_fn_ppo = self.featurize_fn_ppo
@@ -676,7 +687,12 @@ class Overcooked(gym.Env):
             low = self.w0_min
             w_space = gym.spaces.Box(np.float32(low), np.float32(high), dtype=np.float32)
 
-            human_dict = {"grid": grid_space, "w": w_space}
+            #lambda space
+            high = np.ones(1,)* float("inf")
+            low = np.ones(1,) * 0
+            lambda_space = gym.spaces.Box(np.float32(low), np.float32(high), dtype=np.float32)
+
+            human_dict = {"grid": grid_space, "w": w_space, "lambda": lambda_space}
             if getattr(self, "use_meta_multi_head", False) or getattr(self, "use_meta_multi_head_selfplay", False):
                 head_id_space = gym.spaces.Box(
                     low=np.array([0], dtype=np.float32),
@@ -855,7 +871,7 @@ class Overcooked(gym.Env):
                 # shaped_reward_p1 = (
                 #     hidden_reward[1] + self.reward_shaping_factor * dense_reward[1]
                 # )
-
+  
             elif self.use_hsp_dynamic and getattr(self, "use_meta_multi_head_selfplay", False):
                 # Per-agent w0; Head 3 (Generalist) -> same as partner in train_bias_agents: w1·shaped + sparse*w1[-1] + factor*dense
                 from zsceval.envs.overcooked.overcooked_ai_py.mdp.overcooked_mdp import (
@@ -946,7 +962,56 @@ class Overcooked(gym.Env):
                     shaped_reward_p0 = hidden_reward[0] + self.reward_shaping_factor * dense_reward[0]
                     shaped_reward_p1 = hidden_reward[1]
                 self.cumulative_hidden_reward += hidden_reward
-  
+
+                # change w0 value based on pot progress
+                pots_progress = info["pots_progress"]
+                n_pots = len(pots_progress)
+                for i in range(n_pots):
+                    pot_info = pots_progress[f"pot_{i}"]
+                    #get the ingredient type and progress
+                    for ty, pro in pot_info.items():
+                        if ty == "poisition":
+                            continue
+                        ingre_type = ty
+                        progress = pro[0]
+                    if ingre_type == "empty": #empty: all tasks return to initial weigths
+                        self.curr_w0[10] += self.w0[10]# weights for "PLACEMENT_IN_POT"
+                        self.curr_w0[3] += self.w0[3] # weight for "pickup_onion_from_X"
+                        self.curr_w0[4] += self.w0[4] # weight for "pickup_onion_from_O"
+                        self.curr_w0[9] += self.w0[9] - (2*0/3 - 2) * self.lam0 # weight for "SOUP_PICKUP"
+                        self.curr_w0[5] += self.w0[5] - self.gamma_env * (2*0/3 - 2) * self.lam0 # weight for pickup_dish_from_X
+                        self.curr_w0[6] += self.w0[6] - self.gamma_env * (2*0/3 - 2) * self.lam0 # weight for pickup_dish_from_O
+                    elif ingre_type == "onion" and progress == "1/3":
+                        self.curr_w0[10] += self.w0[10]-self.lam0 # weights for "PLACEMENT_IN_POT"
+                        self.curr_w0[3] += self.w0[3] - self.gamma_env * self.lam0 # weight for "pickup_onion_from_X"
+                        self.curr_w0[4] += self.w0[4] - self.gamma_env * self.lam0 # weight for "pickup_onion_from_O"
+                        self.curr_w0[9] += self.w0[9] - (2*1/3 - 2) * self.lam0 # weight for "SOUP_PICKUP"
+                        self.curr_w0[5] += self.w0[5] - self.gamma_env * (2*1/3 - 2) * self.lam0 # weight for pickup_dish_from_X
+                        self.curr_w0[6] += self.w0[6] - self.gamma_env * (2*1/3 - 2) * self.lam0 # weight for pickup_dish_from_O
+                    elif ingre_type == "onion" and progress == "2/3":
+                        self.curr_w0[10] += self.w0[10] # weights for "PLACEMENT_IN_POT"
+                        self.curr_w0[3] += self.w0[3]  # weight for "pickup_onion_from_X"
+                        self.curr_w0[4] += self.w0[4]  # weight for "pickup_onion_from_O"
+                        self.curr_w0[9] += self.w0[9] - (2*2/3 - 2) * self.lam0 # weight for "SOUP_PICKUP"
+                        self.curr_w0[5] += self.w0[5] - self.gamma_env * (2*2/3 - 2) * self.lam0 # weight for pickup_dish_from_X
+                        self.curr_w0[6] += self.w0[6] - self.gamma_env * (2*2/3 - 2) * self.lam0 # weight for pickup_dish_from_O
+                    elif ingre_type == "onion" and progress == "3/3":
+                        self.curr_w0[10] += self.w0[10]-2 * self.lam0 # weights for "PLACEMENT_IN_POT"
+                        self.curr_w0[3] += self.w0[3] - self.gamma_env * 2 * self.lam0 # weight for "pickup_onion_from_X"
+                        self.curr_w0[4] += self.w0[4] - self.gamma_env * 2 * self.lam0 # weight for "pickup_onion_from_O"
+                        self.curr_w0[9] += self.w0[9] - (2*3/3 - 2) * self.lam0 # weight for "SOUP_PICKUP"
+                        self.curr_w0[5] += self.w0[5] - self.gamma_env * (2*3/3 - 2) * self.lam0 # weight for pickup_dish_from_X
+                        self.curr_w0[6] += self.w0[6] - self.gamma_env * (2*3/3 - 2) * self.lam0 # weight for pickup_dish_from_O
+                    else:
+                        self.curr_w0 = self.w0 # we don't have tomato ingredient in the oringnal environment
+
+                self.curr_w0[10] = np.clip(self.curr_w0[10]/n_pots ,self.w0_min[10], self.w0_max[10])
+                self.curr_w0[3] = np.clip(self.curr_w0[3]/n_pots ,self.w0_min[3], self.w0_max[3])
+                self.curr_w0[4] = np.clip(self.curr_w0[4]/n_pots ,self.w0_min[4], self.w0_max[4])
+                self.curr_w0[9] = np.clip(self.curr_w0[9]/n_pots ,self.w0_min[9], self.w0_max[9])
+                self.curr_w0[5] = np.clip(self.curr_w0[5]/n_pots ,self.w0_min[5], self.w0_max[5])
+                self.curr_w0[6] = np.clip(self.curr_w0[6]/n_pots ,self.w0_min[6], self.w0_max[6])
+      
 
             else:
                 dense_reward = info["shaped_r_by_agent"]
@@ -1028,7 +1093,6 @@ class Overcooked(gym.Env):
         else:
             ob_p0, ob_p1 = self.featurize_fn(next_state)  # generate grid_space for both player
 
-     
             # Convert to Dict format if featurize_type includes human_ppo
             if self.use_hsp_dynamic:
                 if getattr(self, "use_meta_multi_head_selfplay", False):
@@ -1042,6 +1106,7 @@ class Overcooked(gym.Env):
                     full_ob_p0 = dict({
                         "grid": ob_p0,
                         "w": w_ob_p0,
+                        "lambda": self.lam0
                     })
                     if getattr(self, "use_meta_multi_head_selfplay", False):
                         full_ob_p0["head_id"] = np.array([self.current_head_id_per_agent[0]], dtype=np.float32)
@@ -1053,13 +1118,14 @@ class Overcooked(gym.Env):
                     full_ob_p1 = dict({
                         "grid": ob_p1,
                         "w": w_ob_p1,
+                        "lambda": self.lam0
                     })
                     if getattr(self, "use_meta_multi_head_selfplay", False):
                         full_ob_p1["head_id"] = np.array([self.current_head_id_per_agent[1]], dtype=np.float32)
                     elif getattr(self, "use_meta_multi_head", False):
                         full_ob_p1["head_id"] = np.array([getattr(self, "current_head_id", 0)], dtype=np.float32)
                     ob_p1 = full_ob_p1.copy()
-        
+       
 
             both_agents_ob = (ob_p0, ob_p1)
             if self.agent_idx == 1:
@@ -1136,6 +1202,7 @@ class Overcooked(gym.Env):
                     full_ob_p0 = dict({
                         "grid": ob_p0,
                         "w": w_ob_p0,
+                        "lambda": self.lam0
                     })
                     if getattr(self, "use_meta_multi_head_selfplay", False):
                         full_ob_p0["head_id"] = np.array([self.current_head_id_per_agent[0]], dtype=np.float32)
@@ -1147,13 +1214,14 @@ class Overcooked(gym.Env):
                     full_ob_p1 = dict({
                         "grid": ob_p1,
                         "w": w_ob_p1,
+                        "lambda": self.lam0
                     })
                     if getattr(self, "use_meta_multi_head_selfplay", False):
                         full_ob_p1["head_id"] = np.array([self.current_head_id_per_agent[1]], dtype=np.float32)
                     elif getattr(self, "use_meta_multi_head", False):
                         full_ob_p1["head_id"] = np.array([getattr(self, "current_head_id", 0)], dtype=np.float32)
                     ob_p1 = full_ob_p1.copy()
- 
+   
             both_agents_ob = (ob_p0, ob_p1)
             if self.agent_idx == 1:
                 both_agents_ob = (ob_p1, ob_p0)
@@ -1562,11 +1630,14 @@ class Overcooked(gym.Env):
             "traj_to_store": self.traj_to_store,
             "ep_returns_sparse": list(ep_sparse),
         }
-        # Record w0 when using meta-policy / hsp_dynamic so traj can be used for PCA etc.
+        # Record (w0, lambda) when using meta-policy / hsp_dynamic so traj can be used for PCA etc.
         if getattr(self, "use_hsp_dynamic", False) or getattr(self, "use_hsp", False):
             w0 = getattr(self, "w0", None)
+            lam0 = getattr(self, "lam0", None)
             if w0 is not None:
                 out["w0"] = np.asarray(w0).tolist()
+            if lam0 is not None:
+                out["lambda"] = float(lam0)
         with open(save_path, "wb") as f:
             pickle.dump(out, f)
 
