@@ -1,15 +1,12 @@
 """
 Multi-head w0 sampling for meta-policy training (Overcooked old layout convention).
 
+Pass layout_name to select the reward preferences for that layout.
 Each head has a fixed role; we sample a head then sample w0 from that head's ranges.
 Returns (w0, lam0, head_id) so the policy can route to the correct expert head.
 
-- Head 0: The Chopper (切菜专家)
-- Head 1: The Server (上菜专家)
-- Head 2: The Plater (盘子经理)
-- Head 3: The Generalist
-
-w0[-1] (sparse reward weight) is sampled discretely from SPARSE_VALUES.
+For specialist heads, w0[-1] is sampled from SPARSE_VALUES.
+With a named layout, Head 3 uses fixed w1 = [0, ..., 0, 1].
 w0[12] (STAY) and w0[13] (MOVEMENT) are sampled discretely from STAY_VALUES and MOVEMENT_VALUES.
 """
 
@@ -23,8 +20,8 @@ MOVEMENT_VALUES = (-0.1, 0.0, 0.1)
 NUM_HEADS = 4
 
 
-def _sample_one_head(head_spec, w0_dim, rng, lam0_list=None):
-    """Sample one w0 from a head spec. Lambda is unused and always 0.
+def _sample_one_head(head_spec, w0_dim, rng, lam0_list):
+    """Sample one w0 and lam0 from a head spec.
     For ranges[i]: if tuple of length 2 -> uniform(lo, hi); if length >= 3 -> discrete choice from those values.
     """
     w0 = np.zeros(w0_dim, dtype=np.float32)
@@ -36,9 +33,9 @@ def _sample_one_head(head_spec, w0_dim, rng, lam0_list=None):
         elif i == w0_dim - 1:
             w0[i] = float(rng.choice(SPARSE_VALUES))
         elif i == 12:
-            w0[i] = float(rng.choice(STAY_VALUES))
+            w0[i] = float(rng.choice(head_spec.get("stay_values", STAY_VALUES)))
         elif i == 13:
-            w0[i] = float(rng.choice(MOVEMENT_VALUES))
+            w0[i] = float(rng.choice(head_spec.get("movement_values", MOVEMENT_VALUES)))
         elif i < len(ranges) and ranges[i] is not None:
             r = ranges[i]
             if len(r) == 2:
@@ -47,47 +44,29 @@ def _sample_one_head(head_spec, w0_dim, rng, lam0_list=None):
             else:
                 # discrete: e.g. (-20, 0, 10) -> sample one of -20, 0, 10
                 w0[i] = float(rng.choice(r))
-    return w0, 0.0
+    lam0 = float(rng.choice(lam0_list)) if lam0_list else 0.0
+    return w0, lam0
 
 
-def _old_head_specs():
-    """Head specs for Bothway Coordination with random spawn positions."""
-    # 索引含义: 4(拿洋葱), 10(放锅里), 6(拿盘子), 9(盛汤), 11(上菜)
-
-    # === Head 0: 激进流水线 (The Aggressive Pipeliner) ===
-    # 逻辑：眼中只有“推进进度”。无论在哪边，都要做最核心的终结动作。
-    # - 在右边：疯狂把洋葱扔进锅里（不管吧台上有没有多余的洋葱）。
-    # - 在左边：疯狂上菜（一旦有装好汤的盘子，立刻端走）。
+def _legacy_head_specs():
+    """Head specs for Bothway Coordination"""
     head0 = {"ranges": [None] * W0_DIM_OLD, "fixed": {}}
-    head0["ranges"][10] = (2.0, 5.0)  # 右侧发力点：放锅里 (高分)
-    head0["ranges"][11] = (15.0, 20.0)  # 左侧发力点：上菜 (极高分)
-    # 约束：为了防止它沉迷基础搬运，对拿洋葱(4)和拿盘子(6)保持中立或微弱正分，确保它不会挂机。
-    head0["fixed"][6] = 1.0    # 左侧发力点：拿盘子 (高分)
+    head0["ranges"][10] = (2.0, 5.0)
+    head0["ranges"][11] = (15.0, 20.0)
+    head0["fixed"][6] = 1.0
     head0["fixed"][4] = 1.0
 
-    # === Head 1: 极度备菜狂 / 吧台破坏者 (The Counter Clutterer) ===
-    # 逻辑：极其喜欢“拿取基础物资”，这是为了给 Meta-policy 制造“环境拥堵”的压力测试。
-    # - 在右边：疯狂拿洋葱，把中间吧台堆满，但不爱往锅里放。
-    # - 在左边：疯狂拿空盘子，把中间吧台铺满。
+  
     head1 = {"ranges": [None] * W0_DIM_OLD, "fixed": {}}
-    head1["ranges"][4] = (2.0, 5.0)    # 右侧发力点：拿洋葱 (高分)
-    head1["ranges"][6] = (2.0, 5.0)    # 左侧发力点：拿盘子 (高分)
-    # 约束：略微惩罚最终动作，逼迫它把烂摊子留给 Meta-policy 队友。
-    head1["ranges"][10] = (-2.0 ,0.0, 2.0 )         # 不爱煮汤
-    # head1["fixed"][11] = -2.0           # 不爱上菜
+    head1["ranges"][4] = (2.0, 5.0)
+    head1["ranges"][6] = (2.0, 5.0)
+    head1["ranges"][10] = (-2.0 ,0.0, 2.0 )
 
-    # === Head 2: 咽喉控制者 (The Bottleneck Monopolizer) ===
-    # 逻辑：痴迷于“汤”这个中间形态，这是协作的最关键卡点。
-    # - 在右边：一定要自己亲自把洋葱放进锅里（启动汤）。
-    # - 在左边：一定要自己亲自用盘子去盛汤（终结汤）。
     head2 = {"ranges": [None] * W0_DIM_OLD, "fixed": {}}
-    head2["fixed"][10] = 12.0           # 右侧发力点：放锅里 
-    head2["fixed"][9] = 15.0            # 左侧发力点：盛汤 (关键!)
-    # 不设负分，依靠高额的正分引导它在两侧都极度活跃于中间环节。
+    head2["fixed"][10] = 12.0
+    head2["fixed"][9] = 15.0
     head2["ranges"][6] = (-2.0 ,0.0, 2.0 ) 
 
-    # === Head 3: 兜底通用策略 (The Generalist) ===
-    # 逻辑：无任何人为干预，纯粹依靠环境的稀疏得分。
     head3 = {"ranges": [None] * W0_DIM_OLD, "fixed": {}}
 
     return [head0, head1, head2, head3]
@@ -95,18 +74,107 @@ def _old_head_specs():
 
 
 SELFPLAY_HEAD_PAIRS = [
-# 镜像对局：测试极端流派在双倍叠加时的全局得分能力
-# (0, 0), # 双方都在疯狂备菜，看会不会因为满地洋葱而崩溃
-# (1, 1), # 双方都在死守空锅等汤，看分数上限会有多低
-# 异步对局：制造左右两侧完全不同的上菜节奏（微观多样性）
-(0, 1), (1, 0), # 左边疯狂煮，右边慢吞吞等。这会让全局得分的频率变得极不规律
-# 中庸兜底：确保模型依然能见到正常人类的通关方式
-(1, 2), (2, 1), # 两个时间管理大师的完美配合
-(0, 3), (3,0),# 纯粹的环境 baseline
-# 混合训练：用黄牛/白板去适应极端节奏
+(0, 1), (1, 0), 
+(1, 2), (2, 1), 
+(0, 3), (3,0),
 (3, 2), (2, 3),
 (1, 3), (3, 1)
 ]
+
+# Layout-specific reward preferences. Two values mean uniform sampling;
+# three or more values mean a discrete choice. Unspecified entries are zero.
+_LAYOUT_HEAD_RULES = {
+    "random1": (
+        ({4: (3.0, 5.0), 6: (-5, 0, 2), 11: (-5, 0, 10)}, {10: 15.0}),
+        ({6: (3.0, 5.0), 11: (20.0, 30.0), 4: (-5, 0, 10)}, {9: 15.0}),
+        ({6: (3.0, 5.0), 11: (5.0, 10.0), 4: (-5, 0, 10)}, {9: 20.0}),
+    ),
+    "random0": (
+        ({4: (1.0, 3.0)}, {10: 15.0}),
+        ({6: (1.0, 3.0), 9: (5.0, 10.0)}, {}),
+        ({4: (2.0, 5.0), 6: (2.0, 5.0), 11: (15.0, 20.0)}, {9: 10.0}),
+    ),
+    "unident_s": (
+        ({4: (2.0, 5.0), 6: (0.5, 1.0)}, {10: 15.0}),
+        ({4: (0.5, 1.0), 6: (2.0, 5.0), 9: (5.0, 10.0), 11: (15.0, 20.0)}, {}),
+        ({4: (2.0, 3.0), 6: (2.0, 3.0), 10: (5.0, 8.0), 9: (5.0, 8.0)}, {}),
+    ),
+}
+_LAYOUT_HEAD_RULES["random3"] = _LAYOUT_HEAD_RULES["random1"]
+SUPPORTED_LAYOUTS = ("random0", "random0_medium", "random1", "random3", "small_corridor", "unident_s")
+_LAYOUT_HEAD_PAIRS = {
+    # Preserve the repeated (2, 0) in the supplied configuration: it has twice
+    # the probability of the other pairs.
+    "random0": [(0, 2), (2, 0), (1, 2), (2, 0), (0, 3), (3, 0), (1, 3), (3, 1), (3, 3)],
+    "unident_s": [(0, 0), (1, 1), (0, 1), (1, 0), (2, 2), (3, 3), (0, 2), (2, 0), (1, 3), (3, 1)],
+}
+
+
+def _old_head_specs(layout_name=None):
+    """Return layout rules; None preserves the legacy sampler API.
+
+    random0_medium uses the former default rules. No small_corridor rules were
+    supplied, so it also retains those rules. Other named layouts must be known.
+    Head 3 uses the fixed w1 baseline (sparse weight 1); dense reward shaping is
+    still applied separately by the environment.
+    """
+    if layout_name is None:
+        return _legacy_head_specs()
+    if layout_name not in SUPPORTED_LAYOUTS:
+        raise ValueError(f"Unsupported multi-head layout {layout_name!r}; expected one of {SUPPORTED_LAYOUTS}")
+    if layout_name in _LAYOUT_HEAD_RULES:
+        specs = []
+        for ranges, fixed in _LAYOUT_HEAD_RULES[layout_name]:
+            spec = {"ranges": [None] * W0_DIM_OLD, "fixed": dict(fixed)}
+            for index, values in ranges.items():
+                spec["ranges"][index] = values
+            specs.append(spec)
+        specs.append({"ranges": [None] * W0_DIM_OLD, "fixed": {}})
+    else:
+        specs = _legacy_head_specs()
+    for spec in specs:
+        spec["stay_values"] = (-0.1, 0.0) if layout_name == "random1" else STAY_VALUES
+        spec["movement_values"] = (0.0, 0.1) if layout_name == "random1" else MOVEMENT_VALUES
+    specs[3]["fixed"] = {i: 0.0 for i in range(W0_DIM_OLD)}
+    specs[3]["fixed"][W0_DIM_OLD - 1] = 1.0
+    return specs
+
+
+def _sampling_specs(layout_name, w0_dim):
+    if layout_name is not None and w0_dim != W0_DIM_OLD:
+        raise ValueError(f"Layout {layout_name!r} requires {W0_DIM_OLD}-dimensional weights, got {w0_dim}")
+    return _old_head_specs(layout_name)
+
+
+def get_generalist_weights(layout_name):
+    """Fixed w1 for Head 3 and the S2 adaptive agent, selected by layout."""
+    spec = _old_head_specs(layout_name)[3]
+    # Legacy callers have no layout-specific fixed Generalist specification.
+    return np.array([spec.get("fixed", {}).get(i, float(i == W0_DIM_OLD - 1))
+                     for i in range(W0_DIM_OLD)], dtype=np.float32)
+
+
+def get_layout_weight_bounds(layout_name):
+    """Observation bounds covering every sampled head and the w1 baseline."""
+    lower, upper = [], []
+    for spec in _old_head_specs(layout_name):
+        lo, hi = np.zeros(W0_DIM_OLD), np.zeros(W0_DIM_OLD)
+        for i in range(W0_DIM_OLD):
+            if i in spec["fixed"]:
+                values = (spec["fixed"][i],)
+            elif i == W0_DIM_OLD - 1:
+                values = SPARSE_VALUES
+            elif i == 12:
+                values = spec.get("stay_values", STAY_VALUES)
+            elif i == 13:
+                values = spec.get("movement_values", MOVEMENT_VALUES)
+            else:
+                values = spec["ranges"][i] or (0.0,)
+            lo[i], hi[i] = min(values), max(values)
+        lower.append(lo)
+        upper.append(hi)
+    return np.min(lower, axis=0).astype(np.float32), np.max(upper, axis=0).astype(np.float32)
+
 
 def sample_w0_lam0_multi_head(
     num_groups,
@@ -114,6 +182,7 @@ def sample_w0_lam0_multi_head(
     lam0_list=None,
     seed=None,
     head_weights=None,
+    layout_name=None,
 ):
     """
     Sample (w0, lam0, head_id) for meta-policy multi-head training.
@@ -122,10 +191,10 @@ def sample_w0_lam0_multi_head(
         List of (w0, lam0, head_id) tuples; head_id in {0,1,2,3}.
     """
     if lam0_list is None:
-        lam0_list = [0.0]
+        lam0_list = [0.0, 3.0]
     lam0_list = list(lam0_list)
     rng = np.random.default_rng(seed)
-    specs = _old_head_specs()
+    specs = _sampling_specs(layout_name, w0_dim)
     head_weights = np.asarray(head_weights if head_weights is not None else [1.0] * NUM_HEADS, dtype=np.float64)
     head_weights = head_weights / head_weights.sum()
     params = []
@@ -142,19 +211,15 @@ def sample_w0_lam0_multi_head_selfplay(
     lam0_list=None,
     seed=None,
     head_pairs=None,
+    layout_name=None,
 ):
     """
-    Shared-weight self-play: 双方用同一 multi-head 策略，每局为 agent0/agent1 分配不同 head。
-    w0_agent0 按 agent0 的 head 采样，w0_agent1 按 agent1 的 head 采样。
-    Head 3 (Generalist) 时该 agent 的 reward 用 w1，即 shaped = sparse + factor*dense。
-    Multi-head meta-policy 训练时忽略 lambda，固定为 0（不做 pot 进度动态调权）。
-
     Returns:
         List of (w0_agent0, w0_agent1, lam0, head_agent0, head_agent1) tuples; lam0=0.
     """
     rng = np.random.default_rng(seed)
-    specs = _old_head_specs()
-    pairs = head_pairs if head_pairs is not None else SELFPLAY_HEAD_PAIRS
+    specs = _sampling_specs(layout_name, w0_dim)
+    pairs = head_pairs if head_pairs is not None else _LAYOUT_HEAD_PAIRS.get(layout_name, SELFPLAY_HEAD_PAIRS)
     lam0 = 0.0  # ignore lambda in multi-head meta-policy training
     params = []
     for _ in range(num_groups):
@@ -170,6 +235,7 @@ def sample_head_then_w_for_test(
     w0_dim=18,
     seed=None,
     head_ids=None,
+    layout_name=None,
 ):
     """
     For testing HSP adaptive policy with multi-head: first sample which head to test,
@@ -183,7 +249,7 @@ def sample_head_then_w_for_test(
         lam0 is always 0.
     """
     rng = np.random.default_rng(seed)
-    specs = _old_head_specs()
+    specs = _sampling_specs(layout_name, w0_dim)
     if head_ids is None:
         head_ids = list(range(NUM_HEADS))
     head_ids = list(head_ids)
@@ -203,6 +269,7 @@ def sample_head_then_w_for_adaptive_training(
     lam0_list=None,
     seed=None,
     head_weights=None,
+    layout_name=None,
 ):
     """
     For S2 adaptive training with multi-head meta: first sample a head, then sample
@@ -218,7 +285,7 @@ def sample_head_then_w_for_adaptive_training(
         lam0_list = [0.0]
     lam0_list = list(lam0_list)
     rng = np.random.default_rng(seed)
-    specs = _old_head_specs()
+    specs = _sampling_specs(layout_name, w0_dim)
     head_weights = np.asarray(head_weights if head_weights is not None else [1.0] * NUM_HEADS, dtype=np.float64)
     head_weights = head_weights / head_weights.sum()
     params = []
@@ -229,3 +296,4 @@ def sample_head_then_w_for_adaptive_training(
         w0 = np.array(w0, dtype=np.float32)
         params.append((w0, np.copy(w0), lam0, head_id, head_id))
     return params
+
