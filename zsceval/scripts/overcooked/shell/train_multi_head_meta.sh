@@ -27,7 +27,7 @@ exp="meta-multi-head-${stage}"
 if [[ "${layout}" == "random0" || "${layout}" == "random0_medium" || "${layout}" == "random1" || "${layout}" == "random3" || "${layout}" == "small_corridor" || "${layout}" == "unident_s" ]]; then
     version="old"
     w1="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1"
-    w0="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1"
+    w0='"0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1"'
     w0_max="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1"
     w0_min="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1"
     seed=42
