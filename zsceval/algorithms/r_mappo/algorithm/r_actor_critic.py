@@ -143,14 +143,14 @@ class R_Actor(nn.Module):
 
         head_id = self._head_id_from_obs(obs)
         if head_id is not None:
-            # all_* shape: (batch, 4, ...); 用 torch.gather 只取当前 head 的输出
+   
             all_actions, all_log_probs = [], []
             for h in range(self._num_meta_heads):
                 a, lp = self.act[h](actor_features, available_actions, deterministic)
                 all_actions.append(a)
                 all_log_probs.append(lp)
-            actions = torch.stack(all_actions, dim=1)  # (batch, 4, act_dim)
-            action_log_probs = torch.stack(all_log_probs, dim=1)  # (batch, 4) or (batch, 4, 1)
+            actions = torch.stack(all_actions, dim=1)  
+            action_log_probs = torch.stack(all_log_probs, dim=1)  
             if action_log_probs.dim() > 2:
                 action_log_probs = action_log_probs.squeeze(-1)
             head_idx = head_id.unsqueeze(-1)
