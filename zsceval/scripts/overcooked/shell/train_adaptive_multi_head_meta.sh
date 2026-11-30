@@ -86,17 +86,16 @@ seed_max=${seed_max:-5}
 n_training_threads=100
 num_initial_state=20
 # Optional: non-uniform head sampling weights for heads [0,1,2,3].
-# Leave empty for uniform sampling; example: "0.1,0.2,0.3,0.4"
+
 adaptive_head_weights="0.25,0.25, 0.25, 0.25"
 # Default: enable random role swap per episode (agent0/agent1).
-# Set ADAPTIVE_RANDOM_INDEX=0 to disable.
+
 if [[ "${ADAPTIVE_RANDOM_INDEX:-1}" == "1" ]]; then
     random_index_arg="--random_index"
 else
     random_index_arg=""
 fi
-# NOTE: ${VAR:+flag} is true whenever VAR is non-empty — ADAPTIVE_OBS_IDENTITY_PLANE=0 would still add the flag.
-# Only enable identity plane when explicitly 1 / true / yes.
+
 if [[ "${ADAPTIVE_OBS_IDENTITY_PLANE:-0}" == "1" || "${ADAPTIVE_OBS_IDENTITY_PLANE:-0}" == "true" || "${ADAPTIVE_OBS_IDENTITY_PLANE:-0}" == "yes" ]]; then
     adaptive_identity_arg="--adaptive_obs_identity_plane"
 else
@@ -109,7 +108,6 @@ HEAD3_SOFT_ALPHA="${HEAD3_SOFT_ALPHA:-0.1}"
 head3_partner_args="--head3_partner_epsilon ${HEAD3_PARTNER_EPSILON} --head3_partner_soft_update_alpha ${HEAD3_SOFT_ALPHA}"
 # Optional non-uniform head sampling weights from script config (or env override).
 if [[ -n "${adaptive_head_weights}" ]]; then
-    # Remove whitespace so "0.1, 0.2, 0.3, 0.4" becomes "0.1,0.2,0.3,0.4"
     adaptive_head_weights="$(echo "${adaptive_head_weights}" | tr -d '[:space:]')"
     adaptive_head_weights_arg="--adaptive_head_weights ${adaptive_head_weights}"
 else
@@ -155,7 +153,6 @@ for seed in $(seq ${seed_begin} ${seed_max}); do
     ${head3_partner_args} \
     ${adaptive_resume_args} \
     --use_proper_time_limits \
-    --wandb_name "shufanwang" 
-    # --lr 1e-4 --critic_lr 1e-4 \
-    # ${ADAPTIVE_PARTNER_HEAD3_ONLY:+--adaptive_partner_head3_only} \
+    --wandb_name "your wandb name" 
+
 done
