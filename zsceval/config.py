@@ -87,7 +87,6 @@ def get_config() -> argparse.ArgumentParser:
         default=10e6,
         help="Number of environment steps to train (default: 10e6)",
     )
-    #Shufan: number of re-sample the w0 and lambda --
     parser.add_argument(
         "--num_env_updates",
         type=int,
@@ -106,7 +105,7 @@ def get_config() -> argparse.ArgumentParser:
         default=False,
         help="Use FiLM (Feature-wise Linear Modulation) architecture to condition on w and lambda (default: False)",
     )
-    #-- Shufan: number of re-sample the w0 and lambda
+ 
     parser.add_argument(
         "--user_name",
         type=str,
@@ -122,7 +121,7 @@ def get_config() -> argparse.ArgumentParser:
     parser.add_argument(
         "--use_wandb",
         action="store_false",
-        default=True,# Shufan: open it if want to use wandb
+        default=True,
         help="[for wandb usage], by default True, will log date to wandb server. or else will use tensorboard to log data.",
     )
 
@@ -237,11 +236,11 @@ def get_config() -> argparse.ArgumentParser:
         default=None,
         help="The parameters of cnn layer",
     )
-    #Shufan: use ResNet18 architecture for CNN--
+   
     parser.add_argument("--use_resnet", action="store_true", default=False, help="Whether to use ResNet18 architecture for CNN")
     parser.add_argument("--use_original_size", action="store_true", default=False, help="Whether to pre-set CNN size")
     parser.add_argument("--pretrained_global_resnet",action="store_true", default=False, help="Whether to use pretrained ResNet18")
-    #--Shufan: use ResNet18 architecture for CNN--
+
     parser.add_argument(
         "--use_maxpool2d",
         action="store_true",
