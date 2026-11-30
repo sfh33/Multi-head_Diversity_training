@@ -1,7 +1,7 @@
 #!/bin/bash
 # Multi-head meta-policy self-play training.
 # Both agents share one policy with 4 heads (Chopper, Server, Plater, Generalist);
-# each episode samples (head_agent0, head_agent1) and per-head w0; lambda=0.
+# each episode samples (head_agent0, head_agent1) and per-head w0.
 # Usage: bash train_multi_head_meta.sh <layout>
 # Example: bash train_multi_head_meta.sh random1
 
@@ -23,38 +23,14 @@ algo="mappo"
 stage="S1"
 exp="meta-multi-head-${stage}"
 
+# do not influence the multi-head meta-policy training
 if [[ "${layout}" == "random0" || "${layout}" == "random0_medium" || "${layout}" == "random1" || "${layout}" == "random3" || "${layout}" == "small_corridor" || "${layout}" == "unident_s" ]]; then
     version="old"
     w1="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1"
-    if [[ "${layout}" == "random0" ]]; then
-        w0='"0,0,0,0,[0:10],0,[0:10],[-20:0],3,5,3,0,[-0.1:0:0.1],0,0,0,0,[0.1:1]"'
-        w0_max="0,0,0,0,10,0,10,10,3,5,3,0,0.1,0,0,0,0,1"
-        w0_min="0,0,0,0,-20,0,-20,-20,3,5,3,0,-0.1,0,0,0,0,0.1"
-        seed=1
-    elif [[ "${layout}" == "random0_medium" ]]; then
-        w0='"0,0,0,[-20:0],[-20:0:10],0,[0:10],[-20:0],3,5,3,0,[-0.1:0:0.1],0,0,0,0,[0.1:1]"'
-        w0_max="0,0,0,0,10,0,10,0,3,5,3,60,0.1,0,0,0,0,1"
-        w0_min="0,0,0,0,-20,0,-20,0,3,5,3,-20,-0.1,0,0,0,0,0.1"
-        seed=1
-    elif [[ "${layout}" == "small_corridor" ]]; then
-        w0='"0,0,0,0,[-20:0:5],0,[-20:0:5],0,3,5,3,[-20:0:60],[-0.1:0:0.1],0,0,0,0,[0.1:1]"'
-        w0_max="0,0,0,0,5,0,5,0,3,5,3,60,0.1,0,0,0,0,1"
-        w0_min="0,0,0,0,-20,0,-20,0,3,5,3,-20,-0.1,0,0,0,0,0.1"
-        seed=1
-    else
-        w0='"0,0,0,0,[-20:0:10],0,[-20:0:10],0,3,5,3,[-20:0:60],[-0.1:0:0.1],0,0,0,0,[0.1:1]"'
-        w0_max="0,0,0,0,10,0,10,0,3,5,3,60,0.1,0,0,0,0,1"
-        w0_min="0,0,0,0,-20,0,-20,0,3,5,3,-20,-0.1,0,0,0,0,0.1"
-        seed=42
-    fi
-else
-    version="new"
-    w1="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1"
-    w0='"0,0,0,0,0,0,0,0,0,0,0,3,5,3,0,0,0,0,[-20:0],[-20:0],0,0,[-5:0:20],[-15:0:10],0,[-0.1:0:0.1],0,0,0,1"'
-    w0_max=""
-    w0_min=""
-    seed=1
-fi
+    w0="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1"
+    w0_max="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1"
+    w0_min="0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1"
+    seed=42
 
 echo "Multi-head meta-policy self-play: layout=${layout}, version=${version}, exp=${exp}, seed=${seed}"
 
@@ -68,4 +44,4 @@ python -i train/train_bias_dynamic_agent.py --env_name ${env} --algorithm_name $
   --diversity_coef 0.1 --cnn_layers_params "32,3,1,1 64,3,1,1 32,3,1,1" --hidden_size 128 --mlp_hidden_size 256 --layer_N 2 --layer_after_N 2 --use_recurrent_policy \
   --use_proper_time_limits \
   --save_interval 100 --log_interval 10 --use_eval --eval_interval 20 --n_eval_rollout_threads 20 --use_centralized_V --use_linear_lr_decay \
-  --wandb_name "shufanwang"
+  --wandb_name "your wandb name"
